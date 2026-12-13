@@ -1,0 +1,340 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum BoardRole {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_UPDATED
+  TASK_MOVED
+  TASK_DUE_TODAY
+  COMMENT_ADDED
+  BOARD_INVITATION
+  WORKSPACE_INVITATION
+  WORKSPACE_ROLE_UPDATED
+}
+
+// ==============================================================================
+// Standardized Audit Field Convention (consistent with TypeORM AuditableEntity):
+//   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+//   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+//   createdBy  String?   @map("created_by_id") @db.Uuid  (FK -> users.id, SetNull)
+//   updatedBy  String?   @map("updated_by_id") @db.Uuid  (FK -> users.id, SetNull)
+// ==============================================================================
+
+// Excluded from user-actor audit FKs (self-registration root table; timestamps only)
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  avatarUrl    String?  @map("avatar_url")
+  bio          String?
+  refreshToken String?  @map("refresh_token")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  ownedWorkspaces      Workspace[]           @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
+  boardMemberships     BoardMember[]
+  createdTasks         Task[]                @relation("TaskCreator")
+  assignedTasks        TaskAssignee[]
+  comments             Comment[]             @relation("CommentAuthor")
+  notifications        Notification[]        @relation("NotificationRecipient")
+  actedNotifications   Notification[]        @relation("NotificationActor")
+  activityLogs         ActivityLog[]
+
+  // Standardized audit back-relations
+  createdWorkspaces       Workspace[]       @relation("WorkspaceCreator")
+  updatedWorkspaces       Workspace[]       @relation("WorkspaceUpdater")
+  createdWorkspaceMembers WorkspaceMember[] @relation("WorkspaceMemberCreator")
+  updatedWorkspaceMembers WorkspaceMember[] @relation("WorkspaceMemberUpdater")
+  createdBoards           Board[]           @relation("BoardCreator")
+  updatedBoards           Board[]           @relation("BoardUpdater")
+  createdBoardMembers     BoardMember[]     @relation("BoardMemberCreator")
+  updatedBoardMembers     BoardMember[]     @relation("BoardMemberUpdater")
+  createdColumns          Column[]          @relation("ColumnCreator")
+  updatedColumns          Column[]          @relation("ColumnUpdater")
+  updatedTasks            Task[]            @relation("TaskUpdater")
+  createdComments         Comment[]         @relation("CommentCreator")
+  updatedComments         Comment[]         @relation("CommentUpdater")
+
+  @@map("users")
+}
+
+model Workspace {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String?
+  ownerId     String   @map("owner_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy   String?  @map("created_by_id") @db.Uuid
+  updatedBy   String?  @map("updated_by_id") @db.Uuid
+
+  owner        User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  creator      User?             @relation("WorkspaceCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater      User?             @relation("WorkspaceUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+  members      WorkspaceMember[]
+  boards       Board[]
+  activityLogs ActivityLog[]
+  snapshots    ReportSnapshot[]
+
+  @@index([ownerId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        WorkspaceRole @default(MEMBER)
+  joinedAt    DateTime      @default(now()) @map("joined_at") @db.Timestamptz
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy   String?       @map("created_by_id") @db.Uuid
+  updatedBy   String?       @map("updated_by_id") @db.Uuid
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creator   User?     @relation("WorkspaceMemberCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater   User?     @relation("WorkspaceMemberUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("workspace_members")
+}
+
+model Board {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  title       String
+  description String?
+  isArchived  Boolean  @default(false) @map("is_archived")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy   String?  @map("created_by_id") @db.Uuid
+  updatedBy   String?  @map("updated_by_id") @db.Uuid
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator      User?         @relation("BoardCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater      User?         @relation("BoardUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+  members      BoardMember[]
+  columns      Column[]
+  tasks        Task[]
+  activityLogs ActivityLog[]
+  snapshots    ReportSnapshot[]
+
+  @@index([workspaceId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("boards")
+}
+
+model BoardMember {
+  id        String    @id @default(uuid()) @db.Uuid
+  boardId   String    @map("board_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  role      BoardRole @default(MEMBER)
+  joinedAt  DateTime  @default(now()) @map("joined_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?   @map("created_by_id") @db.Uuid
+  updatedBy String?   @map("updated_by_id") @db.Uuid
+
+  board   Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creator User? @relation("BoardMemberCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater User? @relation("BoardMemberUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@unique([boardId, userId])
+  @@index([boardId])
+  @@index([userId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("board_members")
+}
+
+model Column {
+  id         String   @id @default(uuid()) @db.Uuid
+  boardId    String   @map("board_id") @db.Uuid
+  title      String
+  position   Float
+  color      String?
+  isArchived Boolean  @default(false) @map("is_archived")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy  String?  @map("created_by_id") @db.Uuid
+  updatedBy  String?  @map("updated_by_id") @db.Uuid
+
+  board   Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  creator User?  @relation("ColumnCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater User?  @relation("ColumnUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+  tasks   Task[]
+
+  @@index([boardId, position])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("columns")
+}
+
+model Task {
+  id          String       @id @default(uuid()) @db.Uuid
+  boardId     String       @map("board_id") @db.Uuid
+  columnId    String       @map("column_id") @db.Uuid
+  title       String
+  description String?
+  position    Float
+  priority    TaskPriority @default(MEDIUM)
+  dueDate     DateTime?    @map("due_date") @db.Timestamptz
+  version     Int          @default(1)
+  isArchived  Boolean      @default(false) @map("is_archived")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy   String?      @map("created_by_id") @db.Uuid
+  updatedBy   String?      @map("updated_by_id") @db.Uuid
+
+  board        Board          @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  column       Column         @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  creator      User?          @relation("TaskCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater      User?          @relation("TaskUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+  assignees    TaskAssignee[]
+  comments     Comment[]
+  activityLogs ActivityLog[]
+
+  @@index([columnId, position])
+  @@index([boardId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("tasks")
+}
+
+// Excluded from full audit fields: pure M:N junction table (composite PK, replaced wholesale on reassignment)
+model TaskAssignee {
+  taskId     String   @map("task_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId])
+  @@map("task_assignees")
+}
+
+model Comment {
+  id               String   @id @default(uuid()) @db.Uuid
+  taskId           String   @map("task_id") @db.Uuid
+  authorId         String   @map("author_id") @db.Uuid
+  content          String
+  mentionedUserIds Json     @default("[]") @map("mentioned_user_ids") @db.JsonB
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy        String?  @map("created_by_id") @db.Uuid
+  updatedBy        String?  @map("updated_by_id") @db.Uuid
+
+  task    Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author  User  @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  creator User? @relation("CommentCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater User? @relation("CommentUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+  @@index([authorId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("comments")
+}
+
+// Excluded from user-audit FKs: system-generated inbox table (already tracks actorId & createdAt)
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  actorId   String?          @map("actor_id") @db.Uuid
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  metadata  Json?            @db.JsonB
+  dedupeKey String?          @map("dedupe_key") @db.VarChar(255)
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead])
+  @@index([actorId])
+  @@map("notifications")
+}
+
+// Excluded from full audit fields: append-only immutable audit event log (already tracks userId & createdAt)
+model ActivityLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String?  @map("workspace_id") @db.Uuid
+  boardId     String?  @map("board_id") @db.Uuid
+  taskId      String?  @map("task_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  action      String
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  board     Board?     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  task      Task?      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([boardId, createdAt])
+  @@index([taskId])
+  @@index([userId])
+  @@map("activity_logs")
+}
+
+model ReportSnapshot {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  boardId     String?  @map("board_id") @db.Uuid
+  name        String?  @db.VarChar(150)
+  data        Json     @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  board     Board?    @relation(fields: [boardId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([boardId])
+  @@index([workspaceId, createdAt])
+  @@map("report_snapshots")
+}

@@ -1,0 +1,95 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kanban_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kanban_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kanban_secret_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-kanban_db}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kanban_user} -d ${POSTGRES_DB:-kanban_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kanban_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: kanban_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kanban_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kanban_backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-kanban_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kanban_secret_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-kanban_db}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-kanban-jwt-access-super-secret-key-production-ready-min-32}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-kanban-jwt-refresh-super-secret-key-production-ready-min-32}
+      CORS_ORIGIN: http://localhost:3000
+      APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
+      DUE_DATE_CHECK_CRON: ${DUE_DATE_CHECK_CRON:-*/15 * * * *}
+      DUE_DATE_SCHEDULER_ENABLED: ${DUE_DATE_SCHEDULER_ENABLED:-true}
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - kanban_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: kanban_frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - kanban_net
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  kanban_net:
+    driver: bridge

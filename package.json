@@ -1,0 +1,28 @@
+{
+  "name": "collaborative-kanban",
+  "version": "1.0.0",
+  "description": "Production-level Real-Time Collaborative Kanban Board with NestJS, Next.js, TypeORM, PostgreSQL, Redis, Socket.IO",
+  "private": true,
+  "scripts": {
+    "docker:up": "docker compose up -d postgres redis",
+    "docker:up:all": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build"
+  },
+  "keywords": [
+    "nestjs",
+    "nextjs",
+    "typeorm",
+    "postgresql",
+    "redis",
+    "socketio",
+    "kanban",
+    "dnd-kit"
+  ],
+  "author": "",
+  "license": "UNLICENSED"
+}
