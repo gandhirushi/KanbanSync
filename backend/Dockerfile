@@ -18,6 +18,7 @@ RUN npm ci
 
 COPY tsconfig.json nest-cli.json ./
 COPY src ./src
+ENV NODE_OPTIONS="--max-old-space-size=1024"
 RUN npm run build
 
 # Stage 3: Minimal non-root production runtime
