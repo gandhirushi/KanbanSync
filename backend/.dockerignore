@@ -2,8 +2,14 @@ node_modules
 dist
 .git
 .gitignore
-npm-debug.log
+*.log
+npm-debug.log*
 .env
 .env.*
 test
 coverage
+logs
+.cache
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

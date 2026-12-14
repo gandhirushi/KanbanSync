@@ -7,15 +7,16 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-kanban_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kanban_secret_pass}
       POSTGRES_DB: ${POSTGRES_DB:-kanban_db}
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+    expose:
+      - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kanban_user} -d ${POSTGRES_DB:-kanban_db}"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
     networks:
       - kanban_net
 
@@ -24,15 +25,16 @@ services:
     container_name: kanban_redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
+    expose:
+      - "6379"
     volumes:
       - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 5s
     networks:
       - kanban_net
 
@@ -40,8 +42,14 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    image: kanbansync-backend:latest
     container_name: kanban_backend
     restart: unless-stopped
+    env_file:
+      - path: ./.env
+        required: false
+      - path: ./backend/.env
+        required: false
     environment:
       NODE_ENV: production
       PORT: 4000
@@ -50,21 +58,29 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-kanban_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kanban_secret_pass}
       POSTGRES_DB: ${POSTGRES_DB:-kanban_db}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kanban_user}:${POSTGRES_PASSWORD:-kanban_secret_pass}@postgres:5432/${POSTGRES_DB:-kanban_db}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-kanban-jwt-access-super-secret-key-production-ready-min-32}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-kanban-jwt-refresh-super-secret-key-production-ready-min-32}
-      CORS_ORIGIN: http://localhost:3000
-      APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
-      DUE_DATE_CHECK_CRON: ${DUE_DATE_CHECK_CRON:-*/15 * * * *}
-      DUE_DATE_SCHEDULER_ENABLED: ${DUE_DATE_SCHEDULER_ENABLED:-true}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
     networks:
       - kanban_net
 
@@ -72,24 +88,45 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+        NEXT_PUBLIC_SOCKET_URL: ${NEXT_PUBLIC_SOCKET_URL:-http://localhost:4000}
+    image: kanbansync-frontend:latest
     container_name: kanban_frontend
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
-      NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - kanban_net
 
 volumes:
   postgres_data:
-    driver: local
+    external: true
+    name: kanban_postgres_data
   redis_data:
-    driver: local
+    external: true
+    name: kanban_redis_data
 
 networks:
   kanban_net:
+    name: kanban_net
     driver: bridge

@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -8,8 +9,11 @@ import { RedisIoAdapter } from './redis/redis-io.adapter';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
+
+  // Trust Nginx reverse proxy headers (X-Forwarded-For / X-Forwarded-Proto) for rate limiting
+  app.set('trust proxy', 1);
 
   // Enable cookie parser
   app.use(cookieParser());
@@ -37,19 +41,28 @@ async function bootstrap() {
   });
 
   // CORS configuration
-  const corsOrigin = configService.get<string>('corsOrigin', 'http://localhost:3000');
+  const nodeEnv = configService.get<string>('nodeEnv', 'development');
+  const corsOriginRaw = configService.get<string>('corsOrigin', 'http://localhost:3000');
+  const allowedOrigins = corsOriginRaw
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
   app.enableCors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, Postman)
+      // Allow requests with no origin (health checks, curl, server-to-server)
       if (!origin) return callback(null, true);
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
       if (
-        origin.includes('localhost') ||
-        origin.includes('127.0.0.1') ||
-        origin === corsOrigin
+        nodeEnv !== 'production' &&
+        (normalizedOrigin.includes('localhost') || normalizedOrigin.includes('127.0.0.1'))
       ) {
         return callback(null, true);
       }
-      return callback(null, true);
+      return callback(new Error(`Origin ${origin} not allowed by CORS`), false);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

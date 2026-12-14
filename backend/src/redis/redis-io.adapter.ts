@@ -59,14 +59,21 @@ export class RedisIoAdapter extends IoAdapter {
   }
 
   createIOServer(port: number, options?: ServerOptions): any {
+    const nodeEnv = this.configService.get<string>('nodeEnv', 'development');
+    const corsOriginRaw = this.configService.get<string>('corsOrigin', 'http://localhost:3000');
+    const configuredOrigins = corsOriginRaw
+      .split(',')
+      .map((o) => o.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    const allowedOrigins =
+      nodeEnv !== 'production'
+        ? Array.from(new Set([...configuredOrigins, 'http://localhost:3000', 'http://127.0.0.1:3000']))
+        : configuredOrigins;
+
     const server = super.createIOServer(port, {
       ...options,
       cors: {
-        origin: [
-          this.configService.get<string>('corsOrigin', 'http://localhost:3000'),
-          'http://localhost:3000',
-          'http://127.0.0.1:3000',
-        ],
+        origin: allowedOrigins,
         credentials: true,
       },
     });

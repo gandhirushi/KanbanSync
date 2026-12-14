@@ -3,7 +3,13 @@ node_modules
 out
 .git
 .gitignore
-npm-debug.log
+*.log
+npm-debug.log*
 .env
 .env.*
 .env.local
+logs
+.cache
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
