@@ -54,3 +54,6 @@ Thumbs.db
 # Docker volume mounts (if local)
 postgres_data/
 redis_data/
+
+# Deployment state (rollback tag tracking on EC2)
+.deploy_state/
