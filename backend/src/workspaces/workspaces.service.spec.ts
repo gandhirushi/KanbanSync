@@ -249,6 +249,44 @@ describe('WorkspacesService (Unit Tests)', () => {
     });
   });
 
+  describe('Listing Workspaces (findAllForUser)', () => {
+    it('should return an empty array for a newly registered user with no workspaces', async () => {
+      memberRepo.find.mockResolvedValue([]);
+
+      const result = await service.findAllForUser('brand-new-user-uuid');
+
+      expect(memberRepo.find).toHaveBeenCalledWith({
+        where: { userId: 'brand-new-user-uuid' },
+        relations: ['workspace', 'workspace.owner', 'workspace.members'],
+        order: { joinedAt: 'DESC' },
+      });
+      expect(result).toEqual([]);
+    });
+
+    it('should include workspace members so team collaboration counts are accurate for existing users', async () => {
+      const workspaceWithMembers = {
+        ...mockWorkspaceA,
+        members: [
+          { id: 'mem-1', workspaceId: mockWorkspaceA.id, userId: userA.id, role: WorkspaceRole.OWNER },
+          { id: 'mem-2', workspaceId: mockWorkspaceA.id, userId: userB.id, role: WorkspaceRole.MEMBER },
+          { id: 'mem-3', workspaceId: mockWorkspaceA.id, userId: userC.id, role: WorkspaceRole.VIEWER },
+        ],
+      };
+      memberRepo.find.mockResolvedValue([
+        {
+          ...mockOwnerMemberA,
+          workspace: workspaceWithMembers,
+        },
+      ]);
+
+      const result = await service.findAllForUser(userA.id);
+
+      expect(result).toHaveLength(1);
+      expect(result[0].userRole).toBe(WorkspaceRole.OWNER);
+      expect(result[0].members).toHaveLength(3);
+    });
+  });
+
   describe('Scenario 3, 4, 6: Workspace Access and Adding Members', () => {
     it('should prevent user from accessing workspace if they are not a member (Scenario 6)', async () => {
       memberRepo.findOne.mockResolvedValue(null);

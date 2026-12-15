@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { User } from '../types/kanban.types';
 import { apiClient } from '../lib/api-client';
+import { getQueryClient } from '../lib/query-client';
 import { getSocket, disconnectSocket } from '../lib/socket';
 
 interface AuthContextType {
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }>('/auth/login', { email, password });
 
     const { user: userData, accessToken, refreshToken } = res.data;
+    getQueryClient().clear();
     localStorage.setItem('access_token', accessToken);
     if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
     localStorage.setItem('kanban_user', JSON.stringify(userData));
@@ -76,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }>('/auth/register', { name, email, password });
 
     const { user: userData, accessToken, refreshToken } = res.data;
+    getQueryClient().clear();
     localStorage.setItem('access_token', accessToken);
     if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
     localStorage.setItem('kanban_user', JSON.stringify(userData));
@@ -93,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('kanban_user');
+    getQueryClient().clear();
     disconnectSocket();
     setUser(null);
     router.push('/login');

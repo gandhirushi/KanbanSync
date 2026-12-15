@@ -109,7 +109,7 @@ export default function WorkspacesPage() {
     workspaces.forEach((ws) => {
       ws.members?.forEach((m) => memberSet.add(m.userId));
     });
-    return Math.max(memberSet.size, 1);
+    return memberSet.size;
   }, [workspaces]);
 
   return (

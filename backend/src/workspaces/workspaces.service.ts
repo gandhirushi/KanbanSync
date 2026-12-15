@@ -96,7 +96,7 @@ export class WorkspacesService {
   async findAllForUser(userId: string): Promise<any[]> {
     const memberships = await this.memberRepo.find({
       where: { userId },
-      relations: ['workspace', 'workspace.owner'],
+      relations: ['workspace', 'workspace.owner', 'workspace.members'],
       order: { joinedAt: 'DESC' },
     });
 
