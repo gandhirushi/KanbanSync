@@ -19,6 +19,7 @@ import {
 import { AssigneeSelect } from './AssigneeSelect';
 import { PaginationBar } from './PaginationBar';
 import { ConfirmDialog } from '../workspace/ConfirmDialog';
+import { Select } from '../ui/Select';
 import {
   ChevronRight,
   ChevronDown,
@@ -187,33 +188,33 @@ function ExpandedTaskEditor({
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Status
               </label>
-              <select
+              <Select
+                size="sm"
                 value={task.columnId}
                 onChange={(e) => onSave({ columnId: e.target.value })}
-                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               >
                 {columns.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Priority
               </label>
-              <select
+              <Select
+                size="sm"
                 value={task.priority}
                 onChange={(e) => onSave({ priority: e.target.value as TaskPriority })}
-                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               >
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
                 <option value="HIGH">High</option>
                 <option value="URGENT">Urgent</option>
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -501,29 +502,33 @@ export const BoardListView = React.memo(function BoardListView({
               placeholder="Quick add a task title and press Enter..."
               className="flex-1 min-w-[180px] bg-transparent text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none px-1"
             />
-            <select
+            <Select
+              size="sm"
+              fullWidth={false}
               value={quickColumnId}
               onChange={(e) => setQuickColumnId(e.target.value)}
               aria-label="Column for new task"
-              className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="text-slate-700 dark:text-slate-200"
             >
               {board.columns.map((col) => (
                 <option key={col.id} value={col.id}>
                   {col.title}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
+              size="sm"
+              fullWidth={false}
               value={quickPriority}
               onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
               aria-label="Priority for new task"
-              className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="text-slate-700 dark:text-slate-200"
             >
               <option value="LOW">Low</option>
               <option value="MEDIUM">Medium</option>
               <option value="HIGH">High</option>
               <option value="URGENT">Urgent</option>
-            </select>
+            </Select>
             <button
               type="submit"
               disabled={!quickTitle.trim() || isCreatingTask}

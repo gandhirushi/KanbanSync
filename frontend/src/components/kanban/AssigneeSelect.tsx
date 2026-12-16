@@ -224,7 +224,7 @@ export function AssigneeSelect({
             : 'bg-slate-50 dark:bg-[#0c0d12] border-slate-300 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
       >
-        <div className="flex items-center gap-2 truncate">
+        <div className="flex items-center gap-2 min-w-0 flex-1 text-left">
           {isUnassigned ? (
             <>
               <div className="h-5 w-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center shrink-0">

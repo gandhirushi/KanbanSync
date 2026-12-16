@@ -22,6 +22,7 @@ import {
 } from '../../../hooks/useProjectSummaries';
 import { ProjectSummaryCard } from '../../../components/project-summary/ProjectSummaryCard';
 import { ConfirmDialog } from '../../../components/workspace/ConfirmDialog';
+import { Select } from '../../../components/ui/Select';
 
 export default function ProjectSummaryPage() {
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>('');
@@ -160,10 +161,13 @@ export default function ProjectSummaryPage() {
           />
         </div>
 
-        <select
+        <Select
+          aria-label="Filter by Workspace"
           value={selectedWorkspaceId}
           onChange={(e) => setSelectedWorkspaceId(e.target.value)}
-          className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200"
+          fullWidth={false}
+          containerClassName="w-full sm:w-auto"
+          className="bg-white dark:bg-[#131722] text-slate-700 dark:text-slate-200"
         >
           <option value="">All Workspaces</option>
           {workspaces.map((ws) => (
@@ -171,7 +175,7 @@ export default function ProjectSummaryPage() {
               {ws.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {feedback && (

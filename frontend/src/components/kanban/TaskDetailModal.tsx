@@ -23,6 +23,7 @@ import {
   Search,
 } from 'lucide-react';
 import { AssigneeSelect } from './AssigneeSelect';
+import { Select } from '../ui/Select';
 
 interface TaskDetailModalProps {
   taskId: string;
@@ -405,39 +406,39 @@ export function TaskDetailModal({
                 <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Status / Column
                 </label>
-                <select
+                <Select
                   value={columnId}
                   onChange={(e) => {
                     setColumnId(e.target.value);
                     updateMutation.mutate({ columnId: e.target.value });
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 font-medium"
+                  className="border-slate-300 dark:border-slate-800"
                 >
                   {columns.map((col) => (
                     <option key={col.id} value={col.id}>
                       {col.title}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Priority
                 </label>
-                <select
+                <Select
                   value={priority}
                   onChange={(e) => {
                     setPriority(e.target.value);
                     updateMutation.mutate({ priority: e.target.value });
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 font-medium"
+                  className="border-slate-300 dark:border-slate-800"
                 >
                   <option value="LOW">Low</option>
                   <option value="MEDIUM">Medium</option>
                   <option value="HIGH">High</option>
                   <option value="URGENT">Urgent</option>
-                </select>
+                </Select>
               </div>
 
               <div>

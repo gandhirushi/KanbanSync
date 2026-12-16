@@ -6,6 +6,7 @@ import { apiClient } from '../../lib/api-client';
 import { WorkspaceMember, WorkspaceRole } from '../../types/kanban.types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AddMemberModal } from './AddMemberModal';
+import { Select } from '../ui/Select';
 import {
   Crown,
   Shield,
@@ -243,7 +244,9 @@ export function WorkspaceMembersList({
 
                   {/* Role picker (for Owner) or Badge (for others) */}
                   {canChangeRole ? (
-                    <select
+                    <Select
+                      size="sm"
+                      fullWidth={false}
                       value={member.role}
                       disabled={updateRoleMutation.isPending}
                       onChange={(e) =>
@@ -252,12 +255,13 @@ export function WorkspaceMembersList({
                           role: e.target.value as WorkspaceRole,
                         })
                       }
-                      className="px-3 py-1.5 bg-slate-50 dark:bg-[#0c0d12] border border-slate-300 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                      aria-label={`Role for ${member.user.name}`}
+                      className="border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200"
                     >
                       <option value="MEMBER">Member</option>
                       <option value="ADMIN">Admin</option>
                       <option value="VIEWER">Viewer</option>
-                    </select>
+                    </Select>
                   ) : (
                     <div>{getRoleBadge(member.role)}</div>
                   )}

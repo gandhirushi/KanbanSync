@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Users,
 } from 'lucide-react';
+import { Select } from '../ui/Select';
 
 interface AddMemberModalProps {
   isOpen: boolean;
@@ -264,19 +265,21 @@ export function AddMemberModal({
 
         {/* Role Selection & Actions */}
         <form onSubmit={handleAddSubmit} className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-semibold uppercase text-slate-700 dark:text-slate-300">
               Assign Role
             </label>
-            <select
+            <Select
+              size="sm"
+              fullWidth={false}
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value as WorkspaceRole)}
-              className="px-3 py-1.5 bg-slate-50 dark:bg-[#0c0d12] border border-slate-300 dark:border-slate-800 rounded-xl text-slate-800 dark:text-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 font-medium"
+              className="border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200"
             >
               <option value="MEMBER">Member (Read & Edit)</option>
               <option value="ADMIN">Admin (Manage Members & Settings)</option>
               <option value="VIEWER">Viewer (Read Only)</option>
-            </select>
+            </Select>
           </div>
 
           <div className="flex items-center justify-end gap-3">

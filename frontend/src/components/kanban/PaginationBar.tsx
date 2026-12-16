@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { Select } from '../ui/Select';
 
 interface PaginationBarProps {
   currentPage: number;
@@ -61,21 +62,23 @@ export function PaginationBar({
 
         <div className="flex items-center gap-1.5">
           <span className="hidden sm:inline text-slate-400 dark:text-slate-500">Rows:</span>
-          <select
+          <Select
+            size="sm"
+            fullWidth={false}
             value={pageSize}
             onChange={(e) => {
               onPageSizeChange(Number(e.target.value));
               onPageChange(1);
             }}
             aria-label="Tasks per page"
-            className="px-2 py-1 rounded-lg bg-[#f8f9fb] dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            className="bg-[#f8f9fb] dark:bg-[#0c0d12] text-slate-700 dark:text-slate-200"
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>
                 {size} / page
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 

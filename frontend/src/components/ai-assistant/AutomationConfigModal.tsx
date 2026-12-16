@@ -25,6 +25,7 @@ import {
   useCreateAutomationMutation,
   useUpdateAutomationMutation,
 } from '../../hooks/useAutomations';
+import { Select } from '../ui/Select';
 
 interface AutomationConfigModalProps {
   isOpen: boolean;
@@ -375,23 +376,23 @@ export function AutomationConfigModal({
               <label className="font-semibold text-slate-700 dark:text-slate-300">
                 Action Type
               </label>
-              <select
+              <Select
                 value={actionType}
                 onChange={(e) => setActionType(e.target.value as AutomationActionType)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
               >
                 <option value="SEND_PROJECT_REPORT">Project Progress Report Email</option>
                 <option value="SEND_TASK_DIGEST">Workspace Task Digest Email</option>
-              </select>
+              </Select>
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-slate-700 dark:text-slate-300">
                 Board Scope
               </label>
-              <select
+              <Select
                 value={boardId}
                 onChange={(e) => setBoardId(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
               >
                 <option value="">All Boards in Workspace</option>
                 {boards.map((b) => (
@@ -399,7 +400,7 @@ export function AutomationConfigModal({
                     {b.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -408,16 +409,16 @@ export function AutomationConfigModal({
               <label className="font-semibold text-slate-700 dark:text-slate-300">
                 Frequency
               </label>
-              <select
+              <Select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as AutomationFrequency)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
               >
                 <option value="DAILY">Daily</option>
                 <option value="WEEKLY">Weekly</option>
                 <option value="MONTHLY">Monthly</option>
                 <option value="CUSTOM">Custom</option>
-              </select>
+              </Select>
             </div>
             <div className="space-y-1">
               <label className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
@@ -428,24 +429,24 @@ export function AutomationConfigModal({
                 required
                 value={executionTime}
                 onChange={(e) => setExecutionTime(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
+                className="w-full h-[38px] rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
               />
             </div>
             <div className="space-y-1">
               <label className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
                 <Globe className="h-3.5 w-3.5 text-slate-400" /> Timezone
               </label>
-              <select
+              <Select
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
               >
                 {timezoneOptions.map((tz) => (
                   <option key={tz} value={tz}>
                     {tz}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -454,17 +455,17 @@ export function AutomationConfigModal({
               <label className="font-semibold text-slate-700 dark:text-slate-300">
                 Day of Week
               </label>
-              <select
+              <Select
                 value={dayOfWeek}
                 onChange={(e) => setDayOfWeek(Number(e.target.value))}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
               >
                 {WEEKDAYS.map((d) => (
                   <option key={d.value} value={d.value}>
                     Every {d.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
 

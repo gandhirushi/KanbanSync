@@ -209,7 +209,7 @@ export const BoardFilterBar = React.memo(function BoardFilterBar({
             ) : (
               <Layers className="h-3.5 w-3.5 text-slate-400 shrink-0" />
             )}
-            <span className={`truncate ${selectedColumnId !== 'ALL' ? 'font-semibold' : ''}`}>
+            <span className={`truncate min-w-0 ${selectedColumnId !== 'ALL' ? 'font-semibold' : ''}`}>
               {selectedColumn ? selectedColumn.title : 'All Statuses'}
             </span>
             {selectedColumnId !== 'ALL' ? (
@@ -219,13 +219,13 @@ export const BoardFilterBar = React.memo(function BoardFilterBar({
                   e.stopPropagation();
                   onColumnChange('ALL');
                 }}
-                className="p-0.5 rounded hover:bg-slate-200/60 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors ml-0.5"
+                className="p-0.5 rounded hover:bg-slate-200/60 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors ml-auto shrink-0"
                 title="Reset status"
               >
                 <X className="h-3 w-3" />
               </span>
             ) : (
-              <ChevronDown className="h-3 w-3 text-slate-400 ml-0.5 shrink-0" />
+              <ChevronDown className="h-3.5 w-3.5 text-slate-400 ml-auto shrink-0" />
             )}
           </button>
 
@@ -307,11 +307,11 @@ export const BoardFilterBar = React.memo(function BoardFilterBar({
           title="Filter by priority"
         >
           <Filter className="h-3.5 w-3.5 text-slate-400" />
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 min-w-0">
             {selectedPriority !== 'ALL' && (
-              <span className={`h-2 w-2 rounded-full ${currentPriority.dotColor}`} />
+              <span className={`h-2 w-2 rounded-full shrink-0 ${currentPriority.dotColor}`} />
             )}
-            <span className={selectedPriority !== 'ALL' ? 'font-semibold' : ''}>
+            <span className={`truncate ${selectedPriority !== 'ALL' ? 'font-semibold' : ''}`}>
               {currentPriority.label}
             </span>
           </span>
@@ -323,13 +323,13 @@ export const BoardFilterBar = React.memo(function BoardFilterBar({
                 e.stopPropagation();
                 onPriorityChange('ALL');
               }}
-              className="p-0.5 rounded hover:bg-slate-200/60 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors ml-0.5"
+              className="p-0.5 rounded hover:bg-slate-200/60 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors ml-auto shrink-0"
               title="Reset priority"
             >
               <X className="h-3 w-3" />
             </span>
           ) : (
-            <ChevronDown className="h-3 w-3 text-slate-400 ml-0.5" />
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400 ml-auto shrink-0" />
           )}
         </button>
 
@@ -403,7 +403,7 @@ export const BoardFilterBar = React.memo(function BoardFilterBar({
           )}
 
           {/* Displays only the selected person's name or All Assignees / Unassigned */}
-          <span className="truncate">
+          <span className="truncate min-w-0">
             {selectedAssigneeId === 'ALL'
               ? 'All Assignees'
               : selectedAssigneeId === 'UNASSIGNED'
@@ -424,7 +424,7 @@ export const BoardFilterBar = React.memo(function BoardFilterBar({
               <X className="h-3 w-3" />
             </span>
           ) : (
-            <ChevronDown className="h-3 w-3 text-slate-400 ml-auto shrink-0" />
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400 ml-auto shrink-0" />
           )}
         </button>
 

@@ -24,6 +24,7 @@ import {
 import { apiClient } from '../../lib/api-client';
 import { Board, Workspace } from '../../types/kanban.types';
 import { AutomationFrequency } from '../../types/automation.types';
+import { Select } from '../ui/Select';
 import {
   CreateProjectSummaryPayload,
   ProjectSummaryCard,
@@ -559,7 +560,7 @@ export function ProjectSummaryForm({
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Workspace <span className="text-rose-500">*</span>
             </label>
-            <select
+            <Select
               required
               disabled={mode === 'edit' || isWorkspacesLoading}
               value={workspaceId}
@@ -567,7 +568,6 @@ export function ProjectSummaryForm({
                 setWorkspaceId(e.target.value);
                 setBoardId('');
               }}
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60"
             >
               <option value="">Select workspace...</option>
               {writableWorkspaces.map((ws) => (
@@ -575,18 +575,17 @@ export function ProjectSummaryForm({
                   {ws.name} ({ws.userRole})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="md:col-span-6">
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Board <span className="text-slate-400 font-normal">(Optional)</span>
             </label>
-            <select
+            <Select
               value={boardId}
               onChange={(e) => setBoardId(e.target.value)}
               disabled={!workspaceId}
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60"
             >
               <option value="">All Boards in Workspace</option>
               {boards.map((b) => (
@@ -594,7 +593,7 @@ export function ProjectSummaryForm({
                   {b.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       </section>
@@ -624,13 +623,15 @@ export function ProjectSummaryForm({
           </div>
 
           {!useCustomDateRange && (
-            <select
+            <Select
+              size="sm"
+              fullWidth={false}
               value={summaryTimeframe}
               onChange={(e) =>
                 setSummaryTimeframe(e.target.value as ProjectSummaryType)
               }
               aria-label="Summary Timeframe"
-              className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200"
+              className="text-slate-700 dark:text-slate-200"
             >
               {(Object.entries(SUMMARY_TYPE_LABELS) as Array<[ProjectSummaryType, string]>)
                 .filter(([key]) => key !== 'CUSTOM_DATE_RANGE')
@@ -639,7 +640,7 @@ export function ProjectSummaryForm({
                     {label}
                   </option>
                 ))}
-            </select>
+            </Select>
           )}
         </div>
 
@@ -842,19 +843,18 @@ export function ProjectSummaryForm({
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Programming Language
               </label>
-              <select
+              <Select
                 value={scriptLanguage}
                 onChange={(e) =>
                   handleLanguageChange(e.target.value as ScriptLanguage)
                 }
-                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
               >
                 {supportedLanguages.map((lang) => (
                   <option key={lang.id} value={lang.id}>
                     {lang.label} ({lang.version})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="md:col-span-2">
@@ -1012,10 +1012,9 @@ export function ProjectSummaryForm({
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Schedule Frequency
             </label>
-            <select
+            <Select
               value={frequency}
               onChange={(e) => setFrequency(e.target.value as any)}
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
             >
               <option value="MANUAL">Manual Run Only</option>
               <option value="DAILY">Daily</option>
@@ -1024,7 +1023,7 @@ export function ProjectSummaryForm({
               {frequency === 'CUSTOM' && (
                 <option value="CUSTOM">Custom Schedule</option>
               )}
-            </select>
+            </Select>
           </div>
 
           {frequency !== 'MANUAL' ? (
@@ -1059,17 +1058,16 @@ export function ProjectSummaryForm({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Day of Week
                   </label>
-                  <select
+                  <Select
                     value={dayOfWeek}
                     onChange={(e) => setDayOfWeek(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
                   >
                     {WEEKDAYS.map((d) => (
                       <option key={d.value} value={d.value}>
                         {d.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
 

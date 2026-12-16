@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AiConversation } from '../../types/ai-assistant.types';
 import { Workspace } from '../../types/kanban.types';
+import { Select } from '../ui/Select';
 
 interface ConversationSidebarProps {
   conversations: AiConversation[];
@@ -72,11 +73,11 @@ export function ConversationSidebar({
             <Building2 className="h-3 w-3 text-indigo-500" />
             <span>Workspace Context</span>
           </label>
-          <select
+          <Select
             aria-label="Workspace Context"
             value={selectedWorkspaceId || ''}
             onChange={(e) => onSelectWorkspace(e.target.value || null)}
-            className="w-full rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="bg-white dark:bg-[#131722] font-semibold text-slate-800 dark:text-slate-100"
           >
             <option value="">General Chat (No Workspace)</option>
             {workspaces.map((ws) => (
@@ -84,7 +85,7 @@ export function ConversationSidebar({
                 {ws.name} ({ws.userRole || 'MEMBER'})
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 

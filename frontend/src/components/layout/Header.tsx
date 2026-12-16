@@ -61,7 +61,7 @@ export function Header() {
     : '@member';
 
   return (
-    <header className="h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 bg-transparent transition-colors duration-200 border-b border-slate-100 dark:border-slate-800/60">
+    <header className="relative h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 z-40 bg-transparent transition-colors duration-200 border-b border-slate-100 dark:border-slate-800/60">
       {/* Left: Mobile trigger & Page Title */}
       <div className="flex items-center gap-3">
         <button
@@ -139,7 +139,7 @@ export function Header() {
           </button>
 
           {isHelpOpen && (
-            <div className="absolute right-0 mt-2.5 w-64 rounded-2xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-800 shadow-xl p-3.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 mt-2.5 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-800 shadow-xl p-3.5 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="flex items-center gap-2 mb-2 pb-2 border-b border-slate-100 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white">
                 <HelpCircle className="h-4 w-4 text-indigo-500" />
                 <span>KanbanSync Help</span>
@@ -199,7 +199,7 @@ export function Header() {
 
             {/* Profile Dropdown */}
             {isProfileOpen && (
-              <div className="absolute right-0 mt-2.5 w-56 rounded-2xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute right-0 mt-2.5 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
                 <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
                   <p className="text-xs font-bold text-slate-900 dark:text-white">{user.name}</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{user.email}</p>

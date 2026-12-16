@@ -18,6 +18,7 @@ import { BriefProductivitySummary } from '../../../components/reports/BriefProdu
 import { ShareReportModal } from '../../../components/reports/ShareReportModal';
 import { CreateSnapshotModal } from '../../../components/reports/CreateSnapshotModal';
 import { SnapshotsList } from '../../../components/reports/SnapshotsList';
+import { Select } from '../../../components/ui/Select';
 import {
   BarChart3,
   Download,
@@ -281,31 +282,33 @@ export default function ReportsPage() {
         <div className="flex flex-wrap items-center gap-3">
           {/* Workspace Filter */}
           <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-slate-400" />
-            <select
+            <Building2 className="h-4 w-4 text-slate-400 shrink-0" />
+            <Select
               aria-label="Select Workspace"
               value={selectedWorkspaceId || ''}
               onChange={(e) => setSelectedWorkspaceId(e.target.value)}
               disabled={isWorkspacesLoading || workspaces.length === 0}
-              className="rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              fullWidth={false}
+              className="bg-slate-50 dark:bg-[#0e131f] font-semibold text-slate-800 dark:text-slate-100"
             >
               {workspaces.map((ws) => (
                 <option key={ws.id} value={ws.id}>
                   {ws.name} ({ws.userRole || 'MEMBER'})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {/* Board Filter */}
           <div className="flex items-center gap-2">
-            <KanbanSquare className="h-4 w-4 text-slate-400" />
-            <select
+            <KanbanSquare className="h-4 w-4 text-slate-400 shrink-0" />
+            <Select
               aria-label="Select Board"
               value={selectedBoardId}
               onChange={(e) => setSelectedBoardId(e.target.value)}
               disabled={!selectedWorkspaceId}
-              className="rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              fullWidth={false}
+              className="bg-slate-50 dark:bg-[#0e131f] font-semibold text-slate-800 dark:text-slate-100"
             >
               <option value="">All Boards</option>
               {boards.map((board) => (
@@ -313,7 +316,7 @@ export default function ReportsPage() {
                   {board.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {/* Date Controls */}

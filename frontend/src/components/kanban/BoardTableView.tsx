@@ -13,6 +13,7 @@ import {
 } from './TaskInlineControls';
 import { PaginationBar } from './PaginationBar';
 import { ConfirmDialog } from '../workspace/ConfirmDialog';
+import { Select } from '../ui/Select';
 import {
   ArrowUpDown,
   ArrowUp,
@@ -1019,29 +1020,33 @@ export const BoardTableView = React.memo(function BoardTableView({
                         placeholder="Add a new task row and press Enter..."
                         className="flex-1 min-w-[200px] bg-transparent text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none py-1"
                       />
-                      <select
+                      <Select
+                        size="sm"
+                        fullWidth={false}
                         value={newTaskColumnId}
                         onChange={(e) => setNewTaskColumnId(e.target.value)}
                         aria-label="Status for new task"
-                        className="px-2 py-1 rounded-lg bg-white dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className="bg-white dark:bg-[#0c0d12] text-slate-700 dark:text-slate-200"
                       >
                         {board.columns.map((col) => (
                           <option key={col.id} value={col.id}>
                             {col.title}
                           </option>
                         ))}
-                      </select>
-                      <select
+                      </Select>
+                      <Select
+                        size="sm"
+                        fullWidth={false}
                         value={newTaskPriority}
                         onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
                         aria-label="Priority for new task"
-                        className="px-2 py-1 rounded-lg bg-white dark:bg-[#0c0d12] border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className="bg-white dark:bg-[#0c0d12] text-slate-700 dark:text-slate-200"
                       >
                         <option value="LOW">Low</option>
                         <option value="MEDIUM">Medium</option>
                         <option value="HIGH">High</option>
                         <option value="URGENT">Urgent</option>
-                      </select>
+                      </Select>
                       <button
                         type="submit"
                         disabled={!newTaskTitle.trim() || isCreatingTask}
