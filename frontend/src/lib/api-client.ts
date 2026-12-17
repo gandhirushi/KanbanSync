@@ -94,7 +94,12 @@ apiClient.interceptors.response.use(
           localStorage.removeItem('access_token');
           localStorage.removeItem('refresh_token');
           localStorage.removeItem('kanban_user');
-          if (!window.location.pathname.includes('/login')) {
+          const path = window.location.pathname;
+          if (
+            !path.includes('/login') &&
+            !path.includes('/register') &&
+            !path.includes('/invitations/accept')
+          ) {
             window.location.href = '/login';
           }
         }

@@ -360,6 +360,7 @@ export default function WorkspaceDetailPage() {
         <WorkspaceMembersList
           workspaceId={workspace.id}
           workspaceSlug={workspace.slug}
+          workspaceName={workspace.name}
           currentUserId={currentUserId}
           isOwner={isOwner}
           isAdmin={isAdmin}
@@ -438,12 +439,14 @@ export default function WorkspaceDetailPage() {
         </div>
       )}
 
-      {/* Add Members Modal */}
+      {/* Add Members / Send Invitation Modal */}
       {isAddMemberOpen && (
         <AddMemberModal
           isOpen={isAddMemberOpen}
           workspaceId={workspace.id}
           workspaceSlug={workspace.slug}
+          workspaceName={workspace.name}
+          isOwner={isOwner}
           onClose={() => setIsAddMemberOpen(false)}
         />
       )}

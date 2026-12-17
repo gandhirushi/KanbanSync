@@ -1,18 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../../providers/AuthProvider';
 import { ThemeToggle } from '../../../components/layout/ThemeToggle';
 import { FloatingBackground } from '../../../components/landing/FloatingBackground';
 import { LayoutDashboard, Lock, Mail, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 
-export default function LoginPage() {
+function LoginFormContent() {
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get('redirect');
+  const emailParam = searchParams.get('email');
+
+  const [email, setEmail] = useState(emailParam || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (emailParam && !email) {
+      setEmail(emailParam);
+    }
+  }, [emailParam, email]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,13 +31,21 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login(email, password);
+      await login(email, password, redirectParam);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Invalid email or password');
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const registerHref = redirectParam
+    ? `/register?redirect=${encodeURIComponent(redirectParam)}${
+        emailParam ? `&email=${encodeURIComponent(emailParam)}` : ''
+      }`
+    : '/register';
+
+  const isInvitationRedirect = !!redirectParam?.includes('/invitations/accept');
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden transition-colors duration-200">
@@ -54,7 +73,7 @@ export default function LoginPage() {
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
           Or{' '}
           <Link
-            href="/register"
+            href={registerHref}
             className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
           >
             create a new account
@@ -65,6 +84,11 @@ export default function LoginPage() {
       {/* 4. Glassmorphic Login Card */}
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0 relative z-10">
         <div className="bg-white/80 dark:bg-slate-900/80 border border-slate-200/90 dark:border-white/10 py-8 px-6 shadow-2xl shadow-blue-500/5 dark:shadow-2xl dark:shadow-black/50 rounded-3xl sm:px-10 backdrop-blur-2xl transition-all duration-200">
+          {isInvitationRedirect && (
+            <div className="mb-5 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-medium">
+              Sign in to accept your workspace invitation automatically.
+            </div>
+          )}
           {error && (
             <div className="mb-6 p-3.5 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 text-sm flex items-center gap-2.5 animate-slide-up">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -126,5 +150,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

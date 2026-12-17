@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UserEntity } from '../users/entities/user.entity';
 import { WorkspaceEntity } from '../workspaces/entities/workspace.entity';
 import { WorkspaceMemberEntity } from '../workspaces/entities/workspace-member.entity';
+import { WorkspaceInvitationEntity } from '../workspaces/entities/workspace-invitation.entity';
 import { BoardEntity } from '../boards/entities/board.entity';
 import { BoardMemberEntity } from '../boards/entities/board-member.entity';
 import { BoardViewPreferenceEntity } from '../boards/entities/board-view-preference.entity';
@@ -26,6 +27,7 @@ export const allEntities = [
   UserEntity,
   WorkspaceEntity,
   WorkspaceMemberEntity,
+  WorkspaceInvitationEntity,
   BoardEntity,
   BoardMemberEntity,
   BoardViewPreferenceEntity,

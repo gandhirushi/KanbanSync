@@ -2,6 +2,7 @@ export interface AppConfig {
   nodeEnv: string;
   port: number;
   corsOrigin: string;
+  frontendUrl: string;
   timezone: string;
   dueDateScheduler: {
     enabled: boolean;

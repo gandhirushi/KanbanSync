@@ -1,4 +1,5 @@
 export type WorkspaceRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'VIEWER';
+export type WorkspaceInvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
 export type BoardRole = 'ADMIN' | 'MEMBER' | 'VIEWER';
 export type BoardViewType = 'KANBAN' | 'LIST' | 'TABLE' | 'CALENDAR';
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
@@ -32,6 +33,63 @@ export interface WorkspaceMember extends Partial<AuditFields> {
   role: WorkspaceRole;
   joinedAt: string;
   user: User;
+}
+
+export interface WorkspaceInvitation {
+  id: string;
+  workspaceId: string;
+  invitedByUserId: string;
+  invitedEmail: string;
+  role: WorkspaceRole;
+  status: WorkspaceInvitationStatus;
+  personalMessage: string | null;
+  expiresAt: string;
+  acceptedAt: string | null;
+  acceptedByUserId: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  invitedBy?: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl?: string | null;
+  } | null;
+  acceptedBy?: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
+export interface WorkspaceInvitationPreview {
+  id: string;
+  workspaceId: string;
+  workspaceName: string;
+  workspaceSlug: string;
+  invitedEmail: string;
+  role: WorkspaceRole;
+  status: WorkspaceInvitationStatus;
+  personalMessage: string | null;
+  expiresAt: string;
+  isExpired: boolean;
+  isValid: boolean;
+  inviter: {
+    id: string;
+    name: string;
+    avatarUrl?: string | null;
+  } | null;
+}
+
+export interface AcceptWorkspaceInvitationResponse {
+  workspace: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+  role: WorkspaceRole;
+  alreadyMember: boolean;
+  message: string;
 }
 
 export interface WorkspaceRepositoryConfig {

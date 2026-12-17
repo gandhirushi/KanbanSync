@@ -25,10 +25,23 @@ export default (): AppConfig => {
       ? schedulerEnabledEnv.toLowerCase() === 'true'
       : nodeEnv !== 'test';
 
+  const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:3000';
+  const primaryOrigin =
+    corsOrigin
+      .split(',')
+      .map((entry) => entry.trim().replace(/\/+$/, ''))
+      .find(Boolean) || 'http://localhost:3000';
+  const frontendUrl = (
+    process.env.FRONTEND_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    primaryOrigin
+  ).replace(/\/+$/, '');
+
   return {
     nodeEnv,
     port: parseInt(process.env.PORT || '4000', 10),
-    corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+    corsOrigin,
+    frontendUrl,
     timezone: process.env.APP_TIMEZONE || process.env.TZ || 'UTC',
     dueDateScheduler: {
       enabled: schedulerEnabled,

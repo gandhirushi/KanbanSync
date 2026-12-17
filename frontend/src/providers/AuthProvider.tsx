@@ -10,10 +10,28 @@ import { getSocket, disconnectSocket } from '../lib/socket';
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
+  login: (email: string, password: string, redirectTo?: string | null) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    redirectTo?: string | null,
+  ) => Promise<void>;
+  logout: (redirectTo?: string) => Promise<void>;
   updateUser: (updated: Partial<User>) => void;
+}
+
+function resolveSafePostAuthRedirect(redirectTo?: string | null): string {
+  if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+    return redirectTo;
+  }
+  if (typeof window !== 'undefined') {
+    const pendingToken = sessionStorage.getItem('pending_invitation_token');
+    if (pendingToken) {
+      return `/invitations/accept?token=${encodeURIComponent(pendingToken)}`;
+    }
+  }
+  return '/workspaces';
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -52,7 +70,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loadUser();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (
+    email: string,
+    password: string,
+    redirectTo?: string | null,
+  ) => {
     const res = await apiClient.post<{
       user: User;
       accessToken: string;
@@ -67,10 +89,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     setUser(userData);
     getSocket(accessToken);
-    router.push('/workspaces');
+    router.push(resolveSafePostAuthRedirect(redirectTo));
   };
 
-  const register = async (name: string, email: string, password: string) => {
+  const register = async (
+    name: string,
+    email: string,
+    password: string,
+    redirectTo?: string | null,
+  ) => {
     const res = await apiClient.post<{
       user: User;
       accessToken: string;
@@ -85,10 +112,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     setUser(userData);
     getSocket(accessToken);
-    router.push('/workspaces');
+    router.push(resolveSafePostAuthRedirect(redirectTo));
   };
 
-  const logout = async () => {
+  const logout = async (redirectTo = '/login') => {
     try {
       await apiClient.post('/auth/logout');
     } catch (_) {}
@@ -99,7 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     getQueryClient().clear();
     disconnectSocket();
     setUser(null);
-    router.push('/login');
+    router.push(redirectTo);
   };
 
   const updateUser = (updated: Partial<User>) => {

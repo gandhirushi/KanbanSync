@@ -6,6 +6,7 @@ import { apiClient } from '../../lib/api-client';
 import { WorkspaceMember, WorkspaceRole } from '../../types/kanban.types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AddMemberModal } from './AddMemberModal';
+import { WorkspaceInvitationsList } from './WorkspaceInvitationsList';
 import { Select } from '../ui/Select';
 import {
   Crown,
@@ -22,6 +23,7 @@ import {
 interface WorkspaceMembersListProps {
   workspaceId: string;
   workspaceSlug: string;
+  workspaceName?: string;
   currentUserId: string;
   isOwner: boolean;
   isAdmin: boolean;
@@ -30,6 +32,7 @@ interface WorkspaceMembersListProps {
 export function WorkspaceMembersList({
   workspaceId,
   workspaceSlug,
+  workspaceName,
   currentUserId,
   isOwner,
   isAdmin,
@@ -124,6 +127,7 @@ export function WorkspaceMembersList({
   };
 
   return (
+    <div className="space-y-6">
     <div className="rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#131722] p-5 sm:p-6 shadow-xs">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
@@ -284,12 +288,14 @@ export function WorkspaceMembersList({
         </div>
       )}
 
-      {/* Add Members Modal */}
+      {/* Add Members / Send Invitation Modal */}
       {isAddModalOpen && (
         <AddMemberModal
           isOpen={isAddModalOpen}
           workspaceId={workspaceId}
           workspaceSlug={workspaceSlug}
+          workspaceName={workspaceName}
+          isOwner={isOwner}
           onClose={() => setIsAddModalOpen(false)}
         />
       )}
@@ -321,6 +327,15 @@ export function WorkspaceMembersList({
           onCancel={() => setIsLeavingSelf(false)}
         />
       )}
+    </div>
+
+    {/* Email Invitations Management Section (Owner & Admin) */}
+    <WorkspaceInvitationsList
+      workspaceId={workspaceId}
+      isOwner={isOwner}
+      isAdmin={isAdmin}
+      onOpenInviteModal={() => setIsAddModalOpen(true)}
+    />
     </div>
   );
 }
