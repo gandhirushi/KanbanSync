@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   X,
@@ -11,15 +11,19 @@ import {
   AlertCircle,
   Loader2,
   Workflow,
+  Code2,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api-client';
 import { Board, Workspace } from '../../types/kanban.types';
 import {
   AutomationActionType,
+  AutomationAnalyzedScriptMeta,
   AutomationDraftPayload,
   AutomationFrequency,
   AutomationRecord,
   AutomationReportPeriod,
+  AutomationSourceMode,
+  AutomationTriggerType,
 } from '../../types/automation.types';
 import {
   useCreateAutomationMutation,
@@ -32,6 +36,7 @@ interface AutomationConfigModalProps {
   workspaces: Workspace[];
   initialDraft?: AutomationDraftPayload | null;
   editingAutomation?: AutomationRecord | null;
+  isLoadingDetails?: boolean;
   conversationId?: string | null;
   onClose: () => void;
   onSaved: (saved: AutomationRecord, message: string) => void;
@@ -77,19 +82,33 @@ export function AutomationConfigModal({
   workspaces,
   initialDraft,
   editingAutomation,
+  isLoadingDetails = false,
   conversationId,
   onClose,
   onSaved,
 }: AutomationConfigModalProps) {
   const browserTz = useMemo(() => getBrowserTz(), []);
   const source = editingAutomation || initialDraft;
+  const hydratedKeyRef = useRef<string | null>(null);
+  const isDirtyRef = useRef(false);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [workspaceId, setWorkspaceId] = useState('');
   const [boardId, setBoardId] = useState('');
+  const [sourceMode, setSourceMode] =
+    useState<AutomationSourceMode>('NATURAL_LANGUAGE');
+  const [triggerType, setTriggerType] =
+    useState<AutomationTriggerType>('SCHEDULED');
   const [actionType, setActionType] = useState<AutomationActionType>('SEND_PROJECT_REPORT');
   const [reportPeriod, setReportPeriod] = useState<AutomationReportPeriod>('DAILY');
+  const [customReportStartDate, setCustomReportStartDate] = useState('');
+  const [customReportEndDate, setCustomReportEndDate] = useState('');
+  const [customBodyIntro, setCustomBodyIntro] = useState('');
+  const [analyzedScriptSummary, setAnalyzedScriptSummary] = useState('');
+  const [analyzedScriptCode, setAnalyzedScriptCode] = useState('');
+  const [analyzedScriptHash, setAnalyzedScriptHash] = useState('');
+  const [analyzedScriptOperations, setAnalyzedScriptOperations] = useState<string[]>([]);
   const [frequency, setFrequency] = useState<AutomationFrequency>('DAILY');
   const [executionTime, setExecutionTime] = useState('09:00');
   const [timezone, setTimezone] = useState(browserTz);
@@ -116,6 +135,31 @@ export function AutomationConfigModal({
   const createMutation = useCreateAutomationMutation();
   const updateMutation = useUpdateAutomationMutation();
 
+  const workspaceOptions = useMemo(() => {
+    const writable = workspaces.filter((w) => w.userRole !== 'VIEWER');
+    const currentId = workspaceId || source?.workspaceId;
+    if (currentId && !writable.some((w) => w.id === currentId)) {
+      const fromAll = workspaces.find((w) => w.id === currentId);
+      if (fromAll) {
+        return [fromAll, ...writable];
+      }
+      if (editingAutomation?.workspace) {
+        return [
+          {
+            id: editingAutomation.workspace.id,
+            name: editingAutomation.workspace.name,
+            slug: editingAutomation.workspace.slug,
+            ownerId: editingAutomation.userId,
+            createdAt: editingAutomation.createdAt,
+            updatedAt: editingAutomation.updatedAt,
+          } as Workspace,
+          ...writable,
+        ];
+      }
+    }
+    return writable;
+  }, [workspaces, workspaceId, source?.workspaceId, editingAutomation]);
+
   const timezoneOptions = useMemo(() => {
     const set = new Set(COMMON_TIMEZONES);
     if (browserTz) set.add(browserTz);
@@ -124,48 +168,75 @@ export function AutomationConfigModal({
   }, [browserTz, source?.timezone]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      hydratedKeyRef.current = null;
+      isDirtyRef.current = false;
+      return;
+    }
+
+    if (isLoadingDetails || !source) return;
+
+    const sourceKey = editingAutomation
+      ? `edit:${editingAutomation.id}:${editingAutomation.updatedAt}`
+      : 'draft';
+
+    if (hydratedKeyRef.current === sourceKey || isDirtyRef.current) {
+      return;
+    }
+
+    hydratedKeyRef.current = sourceKey;
     setFormError(null);
     setRecipientsInput('');
     setCcInput('');
 
-    if (source) {
-      setName(source.name || '');
-      setDescription(source.description || '');
-      setWorkspaceId(source.workspaceId || workspaces[0]?.id || '');
-      setBoardId(source.boardId || '');
-      setActionType(source.actionType || 'SEND_PROJECT_REPORT');
-      setReportPeriod(source.actionConfig?.reportPeriod || 'DAILY');
-      setFrequency(source.frequency || 'DAILY');
-      setExecutionTime(source.executionTime || '09:00');
-      setTimezone(source.timezone || browserTz);
-      setDayOfWeek(source.dayOfWeek ?? 1);
-      setDayOfMonth(source.dayOfMonth ?? 1);
-      if (source.customDaysOfWeek?.length) {
-        setCustomMode('DAYS');
-        setCustomDaysOfWeek(source.customDaysOfWeek);
-      } else if (source.customIntervalDays) {
-        setCustomMode('INTERVAL');
-        setCustomIntervalDays(source.customIntervalDays);
-      } else {
-        setCustomMode('DAYS');
-        setCustomDaysOfWeek([1, 3, 5]);
-      }
-      setStartDate(source.startDate || '');
-      setEndDate(source.endDate || '');
-      setRecipients(source.recipients || []);
-      setCcEmails(source.ccEmails || []);
-      setEmailSubject(source.actionConfig?.emailSubject || `${source.name} — KanbanSync`);
-      setIncludeCompleted(source.actionConfig?.includeSections?.completedTasks ?? true);
-      setIncludePending(source.actionConfig?.includeSections?.pendingTasks ?? true);
-      setIncludeOverdue(source.actionConfig?.includeSections?.overdueTasks ?? true);
-      setIncludeMemberProductivity(
-        source.actionConfig?.includeSections?.memberProductivity ?? true,
-      );
-      setAttachPdf(Boolean(source.actionConfig?.attachPdf));
-      setIsEnabled(source.isEnabled ?? true);
+    setName(source.name || '');
+    setDescription(source.description || '');
+    setWorkspaceId(source.workspaceId || workspaces[0]?.id || '');
+    setBoardId(source.boardId || '');
+    setSourceMode(source.sourceMode || 'NATURAL_LANGUAGE');
+    setTriggerType(source.triggerType || 'SCHEDULED');
+    setActionType(source.actionType || 'SEND_PROJECT_REPORT');
+    setReportPeriod(source.actionConfig?.reportPeriod || 'DAILY');
+    setCustomReportStartDate(source.actionConfig?.customReportStartDate || '');
+    setCustomReportEndDate(source.actionConfig?.customReportEndDate || '');
+    setCustomBodyIntro(source.actionConfig?.customBodyIntro || '');
+    setAnalyzedScriptSummary(source.actionConfig?.analyzedScript?.summary || '');
+    setAnalyzedScriptCode(source.actionConfig?.analyzedScript?.originalScript || '');
+    setAnalyzedScriptHash(
+      source.actionConfig?.analyzedScript?.originalSnippetHash || '',
+    );
+    setAnalyzedScriptOperations(
+      source.actionConfig?.analyzedScript?.mappedOperations || [],
+    );
+    setFrequency(source.frequency || 'DAILY');
+    setExecutionTime(source.executionTime || '09:00');
+    setTimezone(source.timezone || browserTz);
+    setDayOfWeek(source.dayOfWeek ?? 1);
+    setDayOfMonth(source.dayOfMonth ?? 1);
+    if (source.customDaysOfWeek?.length) {
+      setCustomMode('DAYS');
+      setCustomDaysOfWeek(source.customDaysOfWeek);
+    } else if (source.customIntervalDays) {
+      setCustomMode('INTERVAL');
+      setCustomIntervalDays(source.customIntervalDays);
+    } else {
+      setCustomMode('DAYS');
+      setCustomDaysOfWeek([1, 3, 5]);
     }
-  }, [isOpen, source, workspaces, browserTz]);
+    setStartDate(source.startDate || '');
+    setEndDate(source.endDate || '');
+    setRecipients(source.recipients || []);
+    setCcEmails(source.ccEmails || []);
+    setEmailSubject(source.actionConfig?.emailSubject || `${source.name} — KanbanSync`);
+    setIncludeCompleted(source.actionConfig?.includeSections?.completedTasks ?? true);
+    setIncludePending(source.actionConfig?.includeSections?.pendingTasks ?? true);
+    setIncludeOverdue(source.actionConfig?.includeSections?.overdueTasks ?? true);
+    setIncludeMemberProductivity(
+      source.actionConfig?.includeSections?.memberProductivity ?? true,
+    );
+    setAttachPdf(Boolean(source.actionConfig?.attachPdf));
+    setIsEnabled(source.isEnabled ?? true);
+  }, [isOpen, isLoadingDetails, source, editingAutomation, workspaces, browserTz]);
 
   const { data: boards = [] } = useQuery<Board[]>({
     queryKey: ['workspace-boards', workspaceId],
@@ -180,10 +251,15 @@ export function AutomationConfigModal({
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
+  const markDirty = () => {
+    isDirtyRef.current = true;
+  };
+
   const addEmails = (
     raw: string,
     target: 'to' | 'cc',
   ) => {
+    markDirty();
     setFormError(null);
     const items = raw
       .split(/[\s,;]+/)
@@ -213,6 +289,16 @@ export function AutomationConfigModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    if (name.trim().length < 2) {
+      setFormError('Automation name must be at least 2 characters.');
+      return;
+    }
+
+    if (!workspaceId) {
+      setFormError('Please select a workspace.');
+      return;
+    }
 
     let finalRecipients = [...recipients];
     if (recipientsInput.trim()) {
@@ -250,12 +336,44 @@ export function AutomationConfigModal({
       return;
     }
 
+    if (reportPeriod === 'CUSTOM') {
+      if (!customReportStartDate || !customReportEndDate) {
+        setFormError('Both custom report start and end dates are required.');
+        return;
+      }
+      if (customReportStartDate > customReportEndDate) {
+        setFormError('Custom report start date cannot be after end date.');
+        return;
+      }
+    }
+
+    const hasAnalyzedScriptContent =
+      Boolean(analyzedScriptSummary.trim()) ||
+      Boolean(analyzedScriptCode.trim()) ||
+      Boolean(analyzedScriptHash);
+
+    const nextAnalyzedScript: AutomationAnalyzedScriptMeta | null =
+      sourceMode === 'SCRIPT_ASSISTED' && hasAnalyzedScriptContent
+        ? {
+            summary:
+              analyzedScriptSummary.trim() || 'Script-assisted automation',
+            originalSnippetHash: analyzedScriptHash || 'edited-script',
+            ...(analyzedScriptCode.trim()
+              ? { originalScript: analyzedScriptCode }
+              : {}),
+            mappedOperations:
+              analyzedScriptOperations.length > 0
+                ? analyzedScriptOperations
+                : ['format_and_send_email'],
+          }
+        : null;
+
     const payload: AutomationDraftPayload = {
       name: name.trim(),
       description: description.trim() || null,
-      sourceMode: source?.sourceMode || 'NATURAL_LANGUAGE',
+      sourceMode,
       actionType,
-      triggerType: 'SCHEDULED',
+      triggerType,
       frequency,
       executionTime,
       timezone,
@@ -282,10 +400,12 @@ export function AutomationConfigModal({
         },
         attachPdf,
         emailSubject: emailSubject.trim() || `${name.trim()} — KanbanSync`,
-        customBodyIntro: source?.actionConfig?.customBodyIntro ?? null,
-        customReportStartDate: source?.actionConfig?.customReportStartDate ?? null,
-        customReportEndDate: source?.actionConfig?.customReportEndDate ?? null,
-        analyzedScript: source?.actionConfig?.analyzedScript ?? null,
+        customBodyIntro: customBodyIntro.trim() || null,
+        customReportStartDate:
+          reportPeriod === 'CUSTOM' ? customReportStartDate || null : null,
+        customReportEndDate:
+          reportPeriod === 'CUSTOM' ? customReportEndDate || null : null,
+        analyzedScript: nextAnalyzedScript,
       },
     };
 
@@ -339,7 +459,16 @@ export function AutomationConfigModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[78vh] overflow-y-auto text-xs">
+        <form onSubmit={handleSubmit} onChange={markDirty} className="p-6 space-y-4 max-h-[78vh] overflow-y-auto text-xs">
+          {isLoadingDetails && (
+            <div className="py-8 flex items-center justify-center gap-2 text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+              <span>Loading automation configuration...</span>
+            </div>
+          )}
+
+          {!isLoadingDetails && (
+          <>
           {formError && (
             <div className="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 px-3.5 py-2.5 flex items-start gap-2 text-rose-700 dark:text-rose-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -371,6 +500,92 @@ export function AutomationConfigModal({
             </div>
           </div>
 
+          <div className="space-y-1">
+            <label className="font-semibold text-slate-700 dark:text-slate-300">
+              Description (Optional)
+            </label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Briefly describe what this automation does"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
+                Workspace
+              </label>
+              <Select
+                value={workspaceId}
+                onChange={(e) => {
+                  setWorkspaceId(e.target.value);
+                  setBoardId('');
+                }}
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
+              >
+                <option value="">Select Workspace</option>
+                {workspaceOptions.map((ws) => (
+                  <option key={ws.id} value={ws.id}>
+                    {ws.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
+                Board Scope
+              </label>
+              <Select
+                value={boardId}
+                onChange={(e) => setBoardId(e.target.value)}
+                disabled={!workspaceId}
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
+              >
+                <option value="">All Boards in Workspace</option>
+                {boards.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.title}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
+                Automation Mode
+              </label>
+              <Select
+                value={sourceMode}
+                onChange={(e) =>
+                  setSourceMode(e.target.value as AutomationSourceMode)
+                }
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
+              >
+                <option value="NATURAL_LANGUAGE">Natural Language</option>
+                <option value="SCRIPT_ASSISTED">Script-Assisted</option>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
+                Trigger Type
+              </label>
+              <Select
+                value={triggerType}
+                onChange={(e) =>
+                  setTriggerType(e.target.value as AutomationTriggerType)
+                }
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
+              >
+                <option value="SCHEDULED">Scheduled</option>
+              </Select>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="font-semibold text-slate-700 dark:text-slate-300">
@@ -387,22 +602,51 @@ export function AutomationConfigModal({
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-slate-700 dark:text-slate-300">
-                Board Scope
+                Report Period
               </label>
               <Select
-                value={boardId}
-                onChange={(e) => setBoardId(e.target.value)}
+                value={reportPeriod}
+                onChange={(e) =>
+                  setReportPeriod(e.target.value as AutomationReportPeriod)
+                }
                 className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
               >
-                <option value="">All Boards in Workspace</option>
-                {boards.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.title}
-                  </option>
-                ))}
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY">Monthly</option>
+                <option value="CUSTOM">Custom Date Range</option>
               </Select>
             </div>
           </div>
+
+          {reportPeriod === 'CUSTOM' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700 dark:text-slate-300">
+                  Report Start Date
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={customReportStartDate}
+                  onChange={(e) => setCustomReportStartDate(e.target.value)}
+                  className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700 dark:text-slate-300">
+                  Report End Date
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={customReportEndDate}
+                  onChange={(e) => setCustomReportEndDate(e.target.value)}
+                  className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
@@ -479,7 +723,11 @@ export function AutomationConfigModal({
                 min={1}
                 max={31}
                 value={dayOfMonth}
-                onChange={(e) => setDayOfMonth(Number(e.target.value))}
+                onChange={(e) =>
+                  setDayOfMonth(
+                    Math.max(1, Math.min(31, Number(e.target.value) || 1)),
+                  )
+                }
                 className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2 text-slate-900 dark:text-white"
               />
             </div>
@@ -490,7 +738,10 @@ export function AutomationConfigModal({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setCustomMode('DAYS')}
+                  onClick={() => {
+                    markDirty();
+                    setCustomMode('DAYS');
+                  }}
                   className={`px-2.5 py-1 rounded-lg font-semibold ${
                     customMode === 'DAYS'
                       ? 'bg-indigo-600 text-white'
@@ -501,7 +752,10 @@ export function AutomationConfigModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCustomMode('INTERVAL')}
+                  onClick={() => {
+                    markDirty();
+                    setCustomMode('INTERVAL');
+                  }}
                   className={`px-2.5 py-1 rounded-lg font-semibold ${
                     customMode === 'INTERVAL'
                       ? 'bg-indigo-600 text-white'
@@ -519,13 +773,14 @@ export function AutomationConfigModal({
                       <button
                         key={d.value}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          markDirty();
                           setCustomDaysOfWeek((prev) =>
                             prev.includes(d.value)
                               ? prev.filter((x) => x !== d.value)
                               : [...prev, d.value].sort((a, b) => a - b),
-                          )
-                        }
+                          );
+                        }}
                         className={`px-2.5 py-1 rounded-lg font-semibold border ${
                           selected
                             ? 'bg-indigo-600 border-indigo-600 text-white'
@@ -543,7 +798,11 @@ export function AutomationConfigModal({
                   min={1}
                   max={90}
                   value={customIntervalDays}
-                  onChange={(e) => setCustomIntervalDays(Number(e.target.value))}
+                  onChange={(e) =>
+                    setCustomIntervalDays(
+                      Math.max(1, Math.min(90, Number(e.target.value) || 1)),
+                    )
+                  }
                   className="w-24 rounded-lg bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-700 px-2.5 py-1"
                 />
               )}
@@ -610,9 +869,10 @@ export function AutomationConfigModal({
                   {email}
                   <button
                     type="button"
-                    onClick={() =>
-                      setRecipients((prev) => prev.filter((x) => x !== email))
-                    }
+                    onClick={() => {
+                      markDirty();
+                      setRecipients((prev) => prev.filter((x) => x !== email));
+                    }}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -656,9 +916,10 @@ export function AutomationConfigModal({
                   {email}
                   <button
                     type="button"
-                    onClick={() =>
-                      setCcEmails((prev) => prev.filter((x) => x !== email))
-                    }
+                    onClick={() => {
+                      markDirty();
+                      setCcEmails((prev) => prev.filter((x) => x !== email));
+                    }}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -679,6 +940,66 @@ export function AutomationConfigModal({
               className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2"
             />
           </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-slate-700 dark:text-slate-300">
+              Custom Email Intro (Optional)
+            </label>
+            <input
+              type="text"
+              value={customBodyIntro}
+              onChange={(e) => setCustomBodyIntro(e.target.value)}
+              placeholder="Optional note shown at the top of the report email"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 px-3 py-2"
+            />
+          </div>
+
+          {(sourceMode === 'SCRIPT_ASSISTED' ||
+            Boolean(analyzedScriptSummary) ||
+            Boolean(analyzedScriptCode)) && (
+            <div className="rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 p-3 space-y-2.5">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
+                <Code2 className="h-3.5 w-3.5 text-indigo-500" />
+                <span>Analyzed Script Configuration</span>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                  Script Intent Summary
+                </label>
+                <input
+                  type="text"
+                  value={analyzedScriptSummary}
+                  onChange={(e) => setAnalyzedScriptSummary(e.target.value)}
+                  placeholder="Describe the sandboxed intent of this script"
+                  className="w-full rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-700 px-3 py-2"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                  Script / Pseudocode (Statically Validated)
+                </label>
+                <textarea
+                  rows={4}
+                  value={analyzedScriptCode}
+                  onChange={(e) => setAnalyzedScriptCode(e.target.value)}
+                  placeholder="// Paste or update your safe automation script"
+                  className="w-full rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-slate-700 px-3 py-2 font-mono text-[11px]"
+                />
+              </div>
+              {analyzedScriptOperations.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {analyzedScriptOperations.map((op) => (
+                    <span
+                      key={op}
+                      className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/20 text-[10px] font-semibold"
+                    >
+                      {op}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="rounded-xl bg-slate-50 dark:bg-[#0e131f] border border-slate-200 dark:border-slate-800 p-3 space-y-2">
             <p className="font-semibold text-slate-700 dark:text-slate-300">
@@ -746,6 +1067,8 @@ export function AutomationConfigModal({
               {editingAutomation ? 'Save Changes' : 'Save & Create Automation'}
             </button>
           </div>
+          </>
+          )}
         </form>
       </div>
     </div>

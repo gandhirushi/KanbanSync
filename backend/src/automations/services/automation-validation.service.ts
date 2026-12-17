@@ -133,7 +133,7 @@ const DraftSchema = z.object({
       .object({
         summary: z.string().max(600),
         originalSnippetHash: z.string().max(128),
-        originalScript: z.string().max(8000).optional(),
+        originalScript: z.string().max(8000).nullable().optional(),
         mappedOperations: z.array(z.string().max(120)).max(15),
       })
       .nullable()
@@ -298,6 +298,17 @@ export class AutomationValidationService {
     return board;
   }
 
+  async assertWorkspaceQuota(workspaceId: string): Promise<void> {
+    const workspaceCount = await this.automationRepo.count({
+      where: { workspaceId },
+    });
+    if (workspaceCount >= MAX_AUTOMATIONS_PER_WORKSPACE) {
+      throw new BadRequestException(
+        `Maximum limit of ${MAX_AUTOMATIONS_PER_WORKSPACE} automations per workspace reached.`,
+      );
+    }
+  }
+
   async assertCreationQuotas(userId: string, workspaceId: string): Promise<void> {
     const [userCount, workspaceCount] = await Promise.all([
       this.automationRepo.count({ where: { userId } }),
@@ -425,15 +436,36 @@ export class AutomationValidationService {
       }
     }
 
-    if (data.actionConfig.analyzedScript?.originalScript) {
+    let normalizedAnalyzedScript = data.actionConfig.analyzedScript
+      ? {
+          summary: data.actionConfig.analyzedScript.summary,
+          originalSnippetHash:
+            data.actionConfig.analyzedScript.originalSnippetHash,
+          originalScript:
+            data.actionConfig.analyzedScript.originalScript ?? undefined,
+          mappedOperations: data.actionConfig.analyzedScript.mappedOperations,
+        }
+      : null;
+
+    if (normalizedAnalyzedScript?.originalScript) {
       const check = this.analyzeScript(
-        data.actionConfig.analyzedScript.originalScript,
+        normalizedAnalyzedScript.originalScript,
         data.description || '',
       );
       if (!check.safe) {
         throw new BadRequestException(
           `Script contains prohibited operations: ${check.blockedReasons.join(' ')}`,
         );
+      }
+      if (normalizedAnalyzedScript.originalSnippetHash !== check.snippetHash) {
+        normalizedAnalyzedScript = {
+          ...normalizedAnalyzedScript,
+          originalSnippetHash: check.snippetHash,
+          mappedOperations:
+            normalizedAnalyzedScript.mappedOperations.length > 0
+              ? normalizedAnalyzedScript.mappedOperations
+              : check.mappedOperations,
+        };
       }
     }
 
@@ -479,7 +511,7 @@ export class AutomationValidationService {
         customBodyIntro: data.actionConfig.customBodyIntro ?? null,
         customReportStartDate: data.actionConfig.customReportStartDate ?? null,
         customReportEndDate: data.actionConfig.customReportEndDate ?? null,
-        analyzedScript: data.actionConfig.analyzedScript ?? null,
+        analyzedScript: normalizedAnalyzedScript,
       },
     };
 

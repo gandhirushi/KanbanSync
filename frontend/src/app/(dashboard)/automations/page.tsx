@@ -16,6 +16,7 @@ import { apiClient } from '../../../lib/api-client';
 import { Workspace } from '../../../types/kanban.types';
 import { AutomationRecord } from '../../../types/automation.types';
 import {
+  useAutomationDetailQuery,
   useAutomationExecutionsQuery,
   useAutomationsQuery,
   useDeleteAutomationMutation,
@@ -31,8 +32,9 @@ function AutomationsPageContent() {
   const initialId = searchParams.get('id');
 
   const [selectedId, setSelectedId] = useState<string | null>(initialId);
-  const [editingAutomation, setEditingAutomation] =
-    useState<AutomationRecord | null>(null);
+  const [editingAutomationId, setEditingAutomationId] = useState<string | null>(
+    null,
+  );
   const [deletingAutomation, setDeletingAutomation] =
     useState<AutomationRecord | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -68,6 +70,18 @@ function AutomationsPageContent() {
 
   const { data: executions = [], isLoading: isExecutionsLoading } =
     useAutomationExecutionsQuery(selectedAutomation?.id || null);
+
+  const { data: editingDetail, isFetching: isEditingDetailFetching } =
+    useAutomationDetailQuery(editingAutomationId);
+
+  const editingAutomation = useMemo(() => {
+    if (!editingAutomationId) return null;
+    return (
+      editingDetail?.automation ??
+      automations.find((a) => a.id === editingAutomationId) ??
+      null
+    );
+  }, [editingAutomationId, editingDetail, automations]);
 
   const handleToggle = async (automation: AutomationRecord) => {
     setFeedback(null);
@@ -248,7 +262,7 @@ function AutomationsPageContent() {
                 isExecutionsLoading={isExecutionsLoading}
                 isRunning={runNowMutation.isPending}
                 onRunNow={handleRunNow}
-                onEdit={(a) => setEditingAutomation(a)}
+                onEdit={(a) => setEditingAutomationId(a.id)}
                 onDelete={(a) => setDeletingAutomation(a)}
                 onToggle={handleToggle}
               />
@@ -258,11 +272,17 @@ function AutomationsPageContent() {
       )}
 
       <AutomationConfigModal
-        isOpen={Boolean(editingAutomation)}
+        isOpen={Boolean(editingAutomationId)}
         workspaces={workspaces}
         editingAutomation={editingAutomation}
-        onClose={() => setEditingAutomation(null)}
-        onSaved={(_, msg) => setFeedback({ type: 'success', message: msg })}
+        isLoadingDetails={Boolean(
+          editingAutomationId && isEditingDetailFetching && !editingDetail?.automation,
+        )}
+        onClose={() => setEditingAutomationId(null)}
+        onSaved={(saved, msg) => {
+          setSelectedId(saved.id);
+          setFeedback({ type: 'success', message: msg });
+        }}
       />
 
       <ConfirmDialog

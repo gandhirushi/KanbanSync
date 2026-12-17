@@ -35,6 +35,7 @@ export function useAutomationDetailQuery(automationId: string | null) {
       return res.data;
     },
     enabled: Boolean(automationId),
+    staleTime: 0,
   });
 }
 
@@ -82,9 +83,17 @@ export function useUpdateAutomationMutation() {
       );
       return res.data;
     },
-    onSuccess: (_, vars) => {
-      queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ['automation-detail', vars.id] });
+    onSuccess: async (updated, vars) => {
+      queryClient.setQueryData<AutomationDetailResponse>(
+        ['automation-detail', vars.id],
+        (prev) => (prev ? { ...prev, automation: updated } : prev),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: ['automation-detail', vars.id],
+        }),
+      ]);
     },
   });
 }
@@ -103,9 +112,17 @@ export function useToggleAutomationMutation() {
       );
       return res.data;
     },
-    onSuccess: (_, vars) => {
-      queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ['automation-detail', vars.id] });
+    onSuccess: async (updated, vars) => {
+      queryClient.setQueryData<AutomationDetailResponse>(
+        ['automation-detail', vars.id],
+        (prev) => (prev ? { ...prev, automation: updated } : prev),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: ['automation-detail', vars.id],
+        }),
+      ]);
     },
   });
 }

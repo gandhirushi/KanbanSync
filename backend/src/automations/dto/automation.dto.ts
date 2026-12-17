@@ -85,6 +85,31 @@ export class AutomationReportSectionsDto {
   memberProductivity: boolean = true;
 }
 
+export class AutomationAnalyzedScriptMetaDto {
+  @ApiProperty({ example: 'Mapped script & description to sandboxed action.' })
+  @IsString()
+  @MaxLength(600)
+  summary: string;
+
+  @ApiProperty({ example: 'a1b2c3d4e5f6' })
+  @IsString()
+  @MaxLength(128)
+  originalSnippetHash: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  originalScript?: string | null;
+
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(15)
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
+  mappedOperations: string[];
+}
+
 export class AutomationActionConfigDto {
   @ApiProperty({ enum: ReportPeriodType, default: ReportPeriodType.DAILY })
   @IsEnum(ReportPeriodType)
@@ -128,6 +153,68 @@ export class AutomationActionConfigDto {
     message: 'customReportEndDate must be YYYY-MM-DD',
   })
   customReportEndDate?: string | null;
+
+  @ApiPropertyOptional({ type: AutomationAnalyzedScriptMetaDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => AutomationAnalyzedScriptMetaDto)
+  analyzedScript?: AutomationAnalyzedScriptMetaDto | null;
+}
+
+export class UpdateAutomationActionConfigDto {
+  @ApiPropertyOptional({ enum: ReportPeriodType })
+  @IsOptional()
+  @IsEnum(ReportPeriodType)
+  reportPeriod?: ReportPeriodType;
+
+  @ApiPropertyOptional({ type: AutomationReportSectionsDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => AutomationReportSectionsDto)
+  includeSections?: AutomationReportSectionsDto;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  attachPdf?: boolean;
+
+  @ApiPropertyOptional({ example: 'Daily Project Progress Report' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  emailSubject?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1500)
+  customBodyIntro?: string | null;
+
+  @ApiPropertyOptional({ example: '2026-12-01', nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'customReportStartDate must be YYYY-MM-DD',
+  })
+  customReportStartDate?: string | null;
+
+  @ApiPropertyOptional({ example: '2026-12-07', nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'customReportEndDate must be YYYY-MM-DD',
+  })
+  customReportEndDate?: string | null;
+
+  @ApiPropertyOptional({ type: AutomationAnalyzedScriptMetaDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => AutomationAnalyzedScriptMetaDto)
+  analyzedScript?: AutomationAnalyzedScriptMetaDto | null;
 }
 
 export class CreateAutomationDto {
@@ -287,22 +374,37 @@ export class UpdateAutomationDto {
   @MaxLength(1000)
   description?: string | null;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  workspaceId?: string;
+
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsUUID()
   boardId?: string | null;
+
+  @ApiPropertyOptional({ enum: AutomationSourceMode })
+  @IsOptional()
+  @IsEnum(AutomationSourceMode)
+  sourceMode?: AutomationSourceMode;
 
   @ApiPropertyOptional({ enum: AutomationActionType })
   @IsOptional()
   @IsEnum(AutomationActionType)
   actionType?: AutomationActionType;
 
-  @ApiPropertyOptional({ type: AutomationActionConfigDto })
+  @ApiPropertyOptional({ type: UpdateAutomationActionConfigDto })
   @IsOptional()
   @IsObject()
   @ValidateNested()
-  @Type(() => AutomationActionConfigDto)
-  actionConfig?: AutomationActionConfigDto;
+  @Type(() => UpdateAutomationActionConfigDto)
+  actionConfig?: UpdateAutomationActionConfigDto;
+
+  @ApiPropertyOptional({ enum: AutomationTriggerType })
+  @IsOptional()
+  @IsEnum(AutomationTriggerType)
+  triggerType?: AutomationTriggerType;
 
   @ApiPropertyOptional({ enum: AutomationFrequency })
   @IsOptional()

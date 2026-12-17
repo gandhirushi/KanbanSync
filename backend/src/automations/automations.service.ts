@@ -121,6 +121,17 @@ export class AutomationsService {
           customBodyIntro: dto.actionConfig.customBodyIntro ?? null,
           customReportStartDate: dto.actionConfig.customReportStartDate ?? null,
           customReportEndDate: dto.actionConfig.customReportEndDate ?? null,
+          analyzedScript: dto.actionConfig.analyzedScript
+            ? {
+                summary: dto.actionConfig.analyzedScript.summary,
+                originalSnippetHash:
+                  dto.actionConfig.analyzedScript.originalSnippetHash,
+                originalScript:
+                  dto.actionConfig.analyzedScript.originalScript ?? undefined,
+                mappedOperations:
+                  dto.actionConfig.analyzedScript.mappedOperations,
+              }
+            : null,
         },
       },
       dto.conversationId ?? null,
@@ -188,14 +199,38 @@ export class AutomationsService {
     dto: UpdateAutomationDto,
   ): Promise<AutomationEntity> {
     const existing = await this.findOwnedAutomation(automationId, userId);
+    await this.validationService.assertWorkspaceAutomationAccess(
+      existing.workspaceId,
+      userId,
+    );
+
+    const targetWorkspaceId = dto.workspaceId ?? existing.workspaceId;
+    if (targetWorkspaceId !== existing.workspaceId) {
+      await this.validationService.assertWorkspaceQuota(targetWorkspaceId);
+    }
+
+    const existingAnalyzedScript = existing.actionConfig?.analyzedScript ?? null;
+    const incomingAnalyzedScript = dto.actionConfig?.analyzedScript;
+    const mergedAnalyzedScript =
+      incomingAnalyzedScript !== undefined
+        ? incomingAnalyzedScript
+          ? {
+              summary: incomingAnalyzedScript.summary,
+              originalSnippetHash: incomingAnalyzedScript.originalSnippetHash,
+              originalScript:
+                incomingAnalyzedScript.originalScript ?? undefined,
+              mappedOperations: incomingAnalyzedScript.mappedOperations,
+            }
+          : null
+        : existingAnalyzedScript;
 
     const mergedDraft: AutomationDraftPayload = {
       name: dto.name ?? existing.name,
       description:
         dto.description !== undefined ? dto.description : existing.description,
-      sourceMode: existing.sourceMode,
+      sourceMode: dto.sourceMode ?? existing.sourceMode,
       actionType: dto.actionType ?? existing.actionType,
-      triggerType: existing.triggerType,
+      triggerType: dto.triggerType ?? existing.triggerType,
       frequency: dto.frequency ?? existing.frequency,
       executionTime: dto.executionTime ?? existing.executionTime,
       timezone: dto.timezone ?? existing.timezone,
@@ -214,15 +249,39 @@ export class AutomationsService {
       startDate:
         dto.startDate !== undefined ? dto.startDate : existing.startDate,
       endDate: dto.endDate !== undefined ? dto.endDate : existing.endDate,
-      workspaceId: existing.workspaceId,
+      workspaceId: targetWorkspaceId,
       boardId: dto.boardId !== undefined ? dto.boardId : existing.boardId,
       recipients: dto.recipients ?? existing.recipients,
       ccEmails: dto.ccEmails ?? existing.ccEmails,
       isEnabled: dto.isEnabled ?? existing.isEnabled,
       actionConfig: dto.actionConfig
         ? {
-            ...existing.actionConfig,
-            ...dto.actionConfig,
+            reportPeriod:
+              dto.actionConfig.reportPeriod ??
+              existing.actionConfig.reportPeriod,
+            includeSections:
+              dto.actionConfig.includeSections ??
+              existing.actionConfig.includeSections,
+            attachPdf:
+              dto.actionConfig.attachPdf !== undefined
+                ? Boolean(dto.actionConfig.attachPdf)
+                : Boolean(existing.actionConfig.attachPdf),
+            emailSubject:
+              dto.actionConfig.emailSubject ??
+              existing.actionConfig.emailSubject,
+            customBodyIntro:
+              dto.actionConfig.customBodyIntro !== undefined
+                ? dto.actionConfig.customBodyIntro
+                : existing.actionConfig.customBodyIntro ?? null,
+            customReportStartDate:
+              dto.actionConfig.customReportStartDate !== undefined
+                ? dto.actionConfig.customReportStartDate
+                : existing.actionConfig.customReportStartDate ?? null,
+            customReportEndDate:
+              dto.actionConfig.customReportEndDate !== undefined
+                ? dto.actionConfig.customReportEndDate
+                : existing.actionConfig.customReportEndDate ?? null,
+            analyzedScript: mergedAnalyzedScript,
           }
         : existing.actionConfig,
     };
@@ -247,12 +306,19 @@ export class AutomationsService {
         })
       : null;
 
+    // Clear preloaded relation objects so TypeORM persists updated workspaceId/boardId (including null)
+    (existing as any).workspace = undefined;
+    (existing as any).board = undefined;
+
     Object.assign(existing, {
+      workspaceId: draft.workspaceId,
       name: draft.name,
       description: draft.description,
       boardId: draft.boardId,
+      sourceMode: draft.sourceMode,
       actionType: draft.actionType,
       actionConfig: draft.actionConfig,
+      triggerType: draft.triggerType,
       frequency: draft.frequency,
       executionTime: draft.executionTime,
       timezone: draft.timezone,
