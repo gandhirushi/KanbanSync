@@ -7,7 +7,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { TimestampedEntity } from '../../common/entities/timestamped.entity';
+import { AuditableEntity } from '../../common/entities/auditable.entity';
 import { AiConversationEntity } from '../../ai-assistant/entities/ai-conversation.entity';
 import { BoardEntity } from '../../boards/entities/board.entity';
 import { UserEntity } from '../../users/entities/user.entity';
@@ -24,8 +24,9 @@ import { AutomationExecutionEntity } from './automation-execution.entity';
 
 @Entity('automations')
 @Index(['userId', 'createdAt'])
+@Index(['workspaceId', 'createdAt'])
 @Index(['isEnabled', 'nextRunAt'])
-export class AutomationEntity extends TimestampedEntity {
+export class AutomationEntity extends AuditableEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

@@ -744,6 +744,16 @@ export class ReportsService {
         return `Updated details on "${taskTitle}"`;
       case ActivityAction.TASK_DELETED:
         return `Deleted task "${taskTitle}"`;
+      case ActivityAction.AUTOMATION_CREATED:
+        return `Created automation "${log.metadata?.automationName || 'Automation'}"`;
+      case ActivityAction.AUTOMATION_UPDATED:
+        return `Updated automation "${log.metadata?.automationName || 'Automation'}"`;
+      case ActivityAction.AUTOMATION_PAUSED:
+        return `Paused automation "${log.metadata?.automationName || 'Automation'}"`;
+      case ActivityAction.AUTOMATION_RESUMED:
+        return `Resumed automation "${log.metadata?.automationName || 'Automation'}"`;
+      case ActivityAction.AUTOMATION_DELETED:
+        return `Deleted automation "${log.metadata?.automationName || 'Automation'}"`;
       default:
         return `${log.action.replace(/_/g, ' ').toLowerCase()}`;
     }

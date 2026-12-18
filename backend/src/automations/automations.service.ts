@@ -1,11 +1,17 @@
 import {
   BadGatewayException,
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { ActivityAction } from '../shared/enums/activity-action.enum';
+import { WorkspaceRole } from '../shared/enums/workspace-role.enum';
+import { WorkspaceMemberEntity } from '../workspaces/entities/workspace-member.entity';
 import { CreateAutomationDto, UpdateAutomationDto } from './dto/automation.dto';
 import { AutomationExecutionEntity } from './entities/automation-execution.entity';
 import { AutomationEntity } from './entities/automation.entity';
@@ -21,6 +27,17 @@ import { AutomationExecutionService, AutomationRunOutcome } from './services/aut
 import { AutomationValidationService } from './services/automation-validation.service';
 import { computeAutomationNextRunAt } from './utils/automation-schedule.util';
 
+const AUTOMATION_RELATIONS = ['workspace', 'board', 'user', 'updater'];
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface AuthorizedAutomationContext {
+  automation: AutomationEntity;
+  member: WorkspaceMemberEntity;
+  isWorkspaceOwner: boolean;
+}
+
 @Injectable()
 export class AutomationsService {
   constructor(
@@ -30,6 +47,8 @@ export class AutomationsService {
     private readonly executionRepo: Repository<AutomationExecutionEntity>,
     private readonly validationService: AutomationValidationService,
     private readonly executionService: AutomationExecutionService,
+    @Optional()
+    private readonly activityLogsService?: ActivityLogsService,
   ) {}
 
   async listUserAutomations(
@@ -44,6 +63,9 @@ export class AutomationsService {
       ]),
     };
     if (workspaceId) {
+      if (!UUID_REGEX.test(workspaceId)) {
+        throw new BadRequestException('Invalid workspaceId format.');
+      }
       await this.validationService.assertWorkspaceAutomationAccess(
         workspaceId,
         userId,
@@ -53,20 +75,62 @@ export class AutomationsService {
 
     return this.automationRepo.find({
       where,
-      relations: ['workspace', 'board'],
+      relations: AUTOMATION_RELATIONS,
       order: { createdAt: 'DESC' },
       take: 50,
+    });
+  }
+
+  /**
+   * Workspace-owner-only retrieval of all automations belonging to a workspace,
+   * including automations created by workspace members.
+   */
+  async listWorkspaceAutomationsForOwner(
+    userId: string,
+    workspaceId: string,
+  ): Promise<AutomationEntity[]> {
+    if (!UUID_REGEX.test(workspaceId)) {
+      throw new BadRequestException('Invalid workspaceId format.');
+    }
+
+    const member = await this.validationService.getWorkspaceMembership(
+      workspaceId,
+      userId,
+    );
+    const isOwner = this.validationService.isWorkspaceOwner(
+      member,
+      member?.workspace,
+      userId,
+    );
+
+    if (!member || !isOwner) {
+      throw new ForbiddenException(
+        'Only the workspace owner can access workspace member automations.',
+      );
+    }
+
+    return this.automationRepo.find({
+      where: { workspaceId },
+      relations: AUTOMATION_RELATIONS,
+      order: { createdAt: 'DESC' },
+      take: 200,
     });
   }
 
   async getAutomationWithHistory(
     userId: string,
     automationId: string,
+    workspaceId?: string,
   ): Promise<{
     automation: AutomationEntity;
     executions: AutomationExecutionEntity[];
   }> {
-    const automation = await this.findOwnedAutomation(automationId, userId);
+    const { automation } = await this.authorizeAutomationAccess(
+      automationId,
+      userId,
+      'view',
+      workspaceId,
+    );
     const executions = await this.executionRepo.find({
       where: { automationId: automation.id },
       order: { createdAt: 'DESC' },
@@ -78,8 +142,14 @@ export class AutomationsService {
   async getExecutionHistory(
     userId: string,
     automationId: string,
+    workspaceId?: string,
   ): Promise<AutomationExecutionEntity[]> {
-    await this.findOwnedAutomation(automationId, userId);
+    await this.authorizeAutomationAccess(
+      automationId,
+      userId,
+      'view',
+      workspaceId,
+    );
     return this.executionRepo.find({
       where: { automationId },
       order: { createdAt: 'DESC' },
@@ -165,6 +235,8 @@ export class AutomationsService {
 
     const entity = this.automationRepo.create({
       userId,
+      createdBy: userId,
+      updatedBy: userId,
       workspaceId: draft.workspaceId,
       boardId: draft.boardId ?? null,
       conversationId,
@@ -190,22 +262,47 @@ export class AutomationsService {
     });
 
     const saved = await this.automationRepo.save(entity);
-    return this.findOwnedAutomation(saved.id, userId);
+    const reloaded = await this.loadAutomationById(saved.id);
+
+    await this.recordActivity({
+      workspaceId: reloaded.workspaceId,
+      boardId: reloaded.boardId ?? undefined,
+      userId,
+      action: ActivityAction.AUTOMATION_CREATED,
+      metadata: {
+        automationId: reloaded.id,
+        automationName: reloaded.name,
+        actionType: reloaded.actionType,
+        creatorId: reloaded.userId,
+        actorId: userId,
+        isWorkspaceOwnerAction: false,
+      },
+    });
+
+    return reloaded;
   }
 
   async updateAutomation(
     userId: string,
     automationId: string,
     dto: UpdateAutomationDto,
+    requestedWorkspaceId?: string,
   ): Promise<AutomationEntity> {
-    const existing = await this.findOwnedAutomation(automationId, userId);
-    await this.validationService.assertWorkspaceAutomationAccess(
-      existing.workspaceId,
-      userId,
-    );
+    const { automation: existing, isWorkspaceOwner } =
+      await this.authorizeAutomationAccess(
+        automationId,
+        userId,
+        'manage',
+        requestedWorkspaceId,
+      );
 
     const targetWorkspaceId = dto.workspaceId ?? existing.workspaceId;
     if (targetWorkspaceId !== existing.workspaceId) {
+      if (existing.userId !== userId) {
+        throw new ForbiddenException(
+          'Only the automation creator can move an automation to another workspace.',
+        );
+      }
       await this.validationService.assertWorkspaceQuota(targetWorkspaceId);
     }
 
@@ -306,11 +403,21 @@ export class AutomationsService {
         })
       : null;
 
-    // Clear preloaded relation objects so TypeORM persists updated workspaceId/boardId (including null)
+    // Clear preloaded relation objects so TypeORM persists updated FKs cleanly
     (existing as any).workspace = undefined;
     (existing as any).board = undefined;
+    (existing as any).user = undefined;
+    (existing as any).creator = undefined;
+    (existing as any).updater = undefined;
+
+    // Preserve original creator (userId / createdBy); record last updater (updatedBy)
+    const originalCreatorId = existing.userId;
+    const originalCreatedBy = existing.createdBy ?? existing.userId;
 
     Object.assign(existing, {
+      userId: originalCreatorId,
+      createdBy: originalCreatedBy,
+      updatedBy: userId,
       workspaceId: draft.workspaceId,
       name: draft.name,
       description: draft.description,
@@ -335,21 +442,48 @@ export class AutomationsService {
     });
 
     await this.automationRepo.save(existing);
-    return this.findOwnedAutomation(existing.id, userId);
+    const reloaded = await this.loadAutomationById(existing.id);
+
+    await this.recordActivity({
+      workspaceId: reloaded.workspaceId,
+      boardId: reloaded.boardId ?? undefined,
+      userId,
+      action: ActivityAction.AUTOMATION_UPDATED,
+      metadata: {
+        automationId: reloaded.id,
+        automationName: reloaded.name,
+        actionType: reloaded.actionType,
+        creatorId: reloaded.userId,
+        actorId: userId,
+        isWorkspaceOwnerAction: isWorkspaceOwner && reloaded.userId !== userId,
+      },
+    });
+
+    return reloaded;
   }
 
   async toggleAutomation(
     userId: string,
     automationId: string,
     isEnabled: boolean,
+    requestedWorkspaceId?: string,
   ): Promise<AutomationEntity> {
-    const existing = await this.findOwnedAutomation(automationId, userId);
-    await this.validationService.assertWorkspaceAutomationAccess(
-      existing.workspaceId,
-      userId,
-    );
+    const { automation: existing, isWorkspaceOwner } =
+      await this.authorizeAutomationAccess(
+        automationId,
+        userId,
+        'manage',
+        requestedWorkspaceId,
+      );
+
+    (existing as any).workspace = undefined;
+    (existing as any).board = undefined;
+    (existing as any).user = undefined;
+    (existing as any).creator = undefined;
+    (existing as any).updater = undefined;
 
     existing.isEnabled = isEnabled;
+    existing.updatedBy = userId;
     existing.nextRunAt = isEnabled
       ? computeAutomationNextRunAt({
           frequency: existing.frequency,
@@ -365,14 +499,57 @@ export class AutomationsService {
       : null;
 
     await this.automationRepo.save(existing);
-    return this.findOwnedAutomation(existing.id, userId);
+    const reloaded = await this.loadAutomationById(existing.id);
+
+    await this.recordActivity({
+      workspaceId: reloaded.workspaceId,
+      boardId: reloaded.boardId ?? undefined,
+      userId,
+      action: isEnabled
+        ? ActivityAction.AUTOMATION_RESUMED
+        : ActivityAction.AUTOMATION_PAUSED,
+      metadata: {
+        automationId: reloaded.id,
+        automationName: reloaded.name,
+        actionType: reloaded.actionType,
+        creatorId: reloaded.userId,
+        actorId: userId,
+        isWorkspaceOwnerAction: isWorkspaceOwner && reloaded.userId !== userId,
+        isEnabled,
+      },
+    });
+
+    return reloaded;
   }
 
   async deleteAutomation(
     userId: string,
     automationId: string,
+    requestedWorkspaceId?: string,
   ): Promise<{ deleted: true; id: string }> {
-    const existing = await this.findOwnedAutomation(automationId, userId);
+    const { automation: existing, isWorkspaceOwner } =
+      await this.authorizeAutomationAccess(
+        automationId,
+        userId,
+        'manage',
+        requestedWorkspaceId,
+      );
+
+    await this.recordActivity({
+      workspaceId: existing.workspaceId,
+      boardId: existing.boardId ?? undefined,
+      userId,
+      action: ActivityAction.AUTOMATION_DELETED,
+      metadata: {
+        automationId: existing.id,
+        automationName: existing.name,
+        actionType: existing.actionType,
+        creatorId: existing.userId,
+        actorId: userId,
+        isWorkspaceOwnerAction: isWorkspaceOwner && existing.userId !== userId,
+      },
+    });
+
     await this.automationRepo.remove(existing);
     return { deleted: true, id: automationId };
   }
@@ -380,11 +557,13 @@ export class AutomationsService {
   async triggerManualRun(
     userId: string,
     automationId: string,
+    requestedWorkspaceId?: string,
   ): Promise<AutomationRunOutcome> {
-    const automation = await this.findOwnedAutomation(automationId, userId);
-    await this.validationService.assertWorkspaceAutomationAccess(
-      automation.workspaceId,
+    const { automation } = await this.authorizeAutomationAccess(
+      automationId,
       userId,
+      'manage',
+      requestedWorkspaceId,
     );
 
     const execution = await this.executionRepo.save(
@@ -408,6 +587,7 @@ export class AutomationsService {
         triggerSource: AutomationExecutionTriggerSource.MANUAL,
         referenceInstant: new Date(),
         attempt: 1,
+        actorUserId: userId,
       },
     );
 
@@ -418,22 +598,99 @@ export class AutomationsService {
     return outcome;
   }
 
-  async findOwnedAutomation(
+  async authorizeAutomationAccess(
     automationId: string,
     userId: string,
-  ): Promise<AutomationEntity> {
-    const automation = await this.automationRepo.findOne({
-      where: { id: automationId },
-      relations: ['workspace', 'board'],
-    });
-    if (!automation) {
-      throw new NotFoundException(`Automation "${automationId}" not found.`);
+    mode: 'view' | 'manage' = 'view',
+    requestedWorkspaceId?: string,
+  ): Promise<AuthorizedAutomationContext> {
+    if (requestedWorkspaceId && !UUID_REGEX.test(requestedWorkspaceId)) {
+      throw new BadRequestException('Invalid workspaceId format.');
     }
-    if (automation.userId !== userId) {
+
+    const automation = await this.loadAutomationById(automationId);
+
+    if (requestedWorkspaceId && automation.workspaceId !== requestedWorkspaceId) {
+      throw new ForbiddenException(
+        'Automation does not belong to the requested workspace.',
+      );
+    }
+
+    const member = await this.validationService.getWorkspaceMembership(
+      automation.workspaceId,
+      userId,
+    );
+    if (!member) {
       throw new ForbiddenException(
         'You do not have permission to access this automation.',
       );
     }
+
+    const isWorkspaceOwner = this.validationService.isWorkspaceOwner(
+      member,
+      automation.workspace ?? member.workspace,
+      userId,
+    );
+
+    if (!isWorkspaceOwner) {
+      if (automation.userId !== userId) {
+        throw new ForbiddenException(
+          'You do not have permission to access this automation.',
+        );
+      }
+      if (mode === 'manage' && member.role === WorkspaceRole.VIEWER) {
+        throw new ForbiddenException(
+          'VIEWER role is read-only and cannot create or modify automations.',
+        );
+      }
+    }
+
+    return { automation, member, isWorkspaceOwner };
+  }
+
+  async findOwnedAutomation(
+    automationId: string,
+    userId: string,
+  ): Promise<AutomationEntity> {
+    const { automation } = await this.authorizeAutomationAccess(
+      automationId,
+      userId,
+      'view',
+    );
     return automation;
+  }
+
+  private async loadAutomationById(
+    automationId: string,
+  ): Promise<AutomationEntity> {
+    const automation = await this.automationRepo.findOne({
+      where: { id: automationId },
+      relations: AUTOMATION_RELATIONS,
+    });
+    if (!automation) {
+      throw new NotFoundException(`Automation "${automationId}" not found.`);
+    }
+    return automation;
+  }
+
+  private async recordActivity(data: {
+    workspaceId: string;
+    boardId?: string;
+    userId: string;
+    action: ActivityAction;
+    metadata: Record<string, any>;
+  }): Promise<void> {
+    if (!this.activityLogsService) return;
+    try {
+      await this.activityLogsService.create({
+        workspaceId: data.workspaceId,
+        boardId: data.boardId,
+        userId: data.userId,
+        action: data.action,
+        metadata: data.metadata,
+      });
+    } catch {
+      // Activity log failures must not block primary automation operations
+    }
   }
 }

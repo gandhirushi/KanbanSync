@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
 import { AiAssistantModule } from '../ai-assistant/ai-assistant.module';
 import { AutomationsModule } from '../automations/automations.module';
 import { AutomationExecutionEntity } from '../automations/entities/automation-execution.entity';
@@ -41,6 +42,7 @@ import { ScriptSandboxService } from './services/script-sandbox.service';
       CodebaseSnapshotFileEntity,
     ]),
     ReportsModule,
+    ActivityLogsModule,
     AiAssistantModule,
     AutomationsModule,
     BoardsModule,

@@ -11,6 +11,7 @@ import {
 } from '../types/automation.types';
 
 export const AUTOMATIONS_QUERY_KEY = ['automations'];
+export const WORKSPACE_OWNER_AUTOMATIONS_QUERY_KEY = ['workspace-owner-automations'];
 
 export function useAutomationsQuery(workspaceId?: string | null) {
   return useQuery<AutomationRecord[]>({
@@ -22,6 +23,22 @@ export function useAutomationsQuery(workspaceId?: string | null) {
       const res = await apiClient.get<AutomationRecord[]>(url);
       return res.data;
     },
+  });
+}
+
+export function useWorkspaceOwnerAutomationsQuery(
+  workspaceId: string | null,
+  enabled = true,
+) {
+  return useQuery<AutomationRecord[]>({
+    queryKey: [...WORKSPACE_OWNER_AUTOMATIONS_QUERY_KEY, workspaceId],
+    queryFn: async () => {
+      const res = await apiClient.get<AutomationRecord[]>(
+        `/automations/workspace/${workspaceId}`,
+      );
+      return res.data;
+    },
+    enabled: Boolean(workspaceId && enabled),
   });
 }
 
@@ -65,6 +82,9 @@ export function useCreateAutomationMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY });
+      queryClient.invalidateQueries({
+        queryKey: WORKSPACE_OWNER_AUTOMATIONS_QUERY_KEY,
+      });
     },
   });
 }
@@ -90,6 +110,9 @@ export function useUpdateAutomationMutation() {
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: WORKSPACE_OWNER_AUTOMATIONS_QUERY_KEY,
+        }),
         queryClient.invalidateQueries({
           queryKey: ['automation-detail', vars.id],
         }),
@@ -120,6 +143,9 @@ export function useToggleAutomationMutation() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY }),
         queryClient.invalidateQueries({
+          queryKey: WORKSPACE_OWNER_AUTOMATIONS_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
           queryKey: ['automation-detail', vars.id],
         }),
       ]);
@@ -138,6 +164,9 @@ export function useDeleteAutomationMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY });
+      queryClient.invalidateQueries({
+        queryKey: WORKSPACE_OWNER_AUTOMATIONS_QUERY_KEY,
+      });
     },
   });
 }

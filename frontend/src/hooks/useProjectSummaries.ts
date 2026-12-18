@@ -90,6 +90,7 @@ export function useUpdateProjectSummaryMutation() {
     onSuccess: async (_, vars) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: PROJECT_SUMMARIES_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['workspace-owner-automations'] }),
         queryClient.invalidateQueries({
           queryKey: ['project-summary-detail', vars.id],
         }),
@@ -115,6 +116,7 @@ export function useToggleProjectSummaryMutation() {
     onSuccess: async (_, vars) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: PROJECT_SUMMARIES_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['workspace-owner-automations'] }),
         queryClient.invalidateQueries({
           queryKey: ['project-summary-detail', vars.id],
         }),
@@ -134,6 +136,7 @@ export function useDeleteProjectSummaryMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PROJECT_SUMMARIES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['workspace-owner-automations'] });
     },
   });
 }

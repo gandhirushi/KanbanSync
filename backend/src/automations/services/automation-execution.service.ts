@@ -92,6 +92,7 @@ export class AutomationExecutionService {
       triggerSource: AutomationExecutionTriggerSource;
       referenceInstant?: Date;
       attempt?: number;
+      actorUserId?: string;
     },
   ): Promise<AutomationRunOutcome> {
     const customHandler = this.customHandlers.get(automation.actionType);
@@ -102,18 +103,35 @@ export class AutomationExecutionService {
     const referenceInstant = options.referenceInstant ?? new Date();
     const isManual =
       options.triggerSource === AutomationExecutionTriggerSource.MANUAL;
+    const actingUserId = options.actorUserId || automation.userId;
+
+    if (!isManual && !automation.isEnabled) {
+      const msg = 'Automation is paused and cannot execute scheduled runs.';
+      await this.markFailed(automation, executionId, msg, options.attempt);
+      return {
+        executionId,
+        status: AutomationExecutionStatus.FAILED,
+        recipientCount: 0,
+        simulated: false,
+        message: msg,
+      };
+    }
 
     try {
       // 1. Re-verify workspace access and role at execution time
       const membership = await this.memberRepo.findOne({
         where: {
           workspaceId: automation.workspaceId,
-          userId: automation.userId,
+          userId: actingUserId,
         },
+        relations: ['workspace'],
       });
-      if (!membership || membership.role === WorkspaceRole.VIEWER) {
+      const isOwner =
+        membership?.role === WorkspaceRole.OWNER ||
+        membership?.workspace?.ownerId === actingUserId;
+      if (!membership || (!isOwner && membership.role === WorkspaceRole.VIEWER)) {
         const msg =
-          'Automation owner no longer has non-VIEWER access to the target workspace.';
+          'Automation actor no longer has non-VIEWER access to the target workspace.';
         await this.markFailed(automation, executionId, msg, options.attempt);
         return {
           executionId,

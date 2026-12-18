@@ -14,6 +14,7 @@ import {
   Code2,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api-client';
+import { useAuth } from '../../providers/AuthProvider';
 import { Board, Workspace } from '../../types/kanban.types';
 import {
   AutomationActionType,
@@ -87,8 +88,13 @@ export function AutomationConfigModal({
   onClose,
   onSaved,
 }: AutomationConfigModalProps) {
+  const { user } = useAuth();
   const browserTz = useMemo(() => getBrowserTz(), []);
   const source = editingAutomation || initialDraft;
+  const isEditingMemberAutomation = Boolean(
+    editingAutomation && user?.id && editingAutomation.userId !== user.id,
+  );
+  const editingCreator = editingAutomation?.user || editingAutomation?.creator;
   const hydratedKeyRef = useRef<string | null>(null);
   const isDirtyRef = useRef(false);
 
@@ -149,7 +155,7 @@ export function AutomationConfigModal({
             id: editingAutomation.workspace.id,
             name: editingAutomation.workspace.name,
             slug: editingAutomation.workspace.slug,
-            ownerId: editingAutomation.userId,
+            ownerId: editingAutomation.workspace.ownerId || editingAutomation.userId,
             createdAt: editingAutomation.createdAt,
             updatedAt: editingAutomation.updatedAt,
           } as Workspace,
@@ -195,7 +201,11 @@ export function AutomationConfigModal({
     setBoardId(source.boardId || '');
     setSourceMode(source.sourceMode || 'NATURAL_LANGUAGE');
     setTriggerType(source.triggerType || 'SCHEDULED');
-    setActionType(source.actionType || 'SEND_PROJECT_REPORT');
+    setActionType(
+      source.actionType === 'SEND_TASK_DIGEST'
+        ? 'SEND_TASK_DIGEST'
+        : 'SEND_PROJECT_REPORT',
+    );
     setReportPeriod(source.actionConfig?.reportPeriod || 'DAILY');
     setCustomReportStartDate(source.actionConfig?.customReportStartDate || '');
     setCustomReportEndDate(source.actionConfig?.customReportEndDate || '');
@@ -476,6 +486,14 @@ export function AutomationConfigModal({
             </div>
           )}
 
+          {isEditingMemberAutomation && (
+            <div className="rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 px-3.5 py-2 text-indigo-800 dark:text-indigo-200 text-[11px]">
+              Editing member automation created by{' '}
+              <strong>{editingCreator?.name || 'Workspace Member'}</strong>
+              {editingCreator?.email ? ` (${editingCreator.email})` : ''}. Original creator and workspace association are preserved.
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div className="sm:col-span-2 space-y-1">
               <label className="font-semibold text-slate-700 dark:text-slate-300">
@@ -520,11 +538,12 @@ export function AutomationConfigModal({
               </label>
               <Select
                 value={workspaceId}
+                disabled={isEditingMemberAutomation}
                 onChange={(e) => {
                   setWorkspaceId(e.target.value);
                   setBoardId('');
                 }}
-                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-[#0e131f] text-slate-900 dark:text-white disabled:opacity-60"
               >
                 <option value="">Select Workspace</option>
                 {workspaceOptions.map((ws) => (

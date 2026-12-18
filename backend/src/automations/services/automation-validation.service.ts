@@ -264,18 +264,39 @@ export class AutomationValidationService {
     };
   }
 
+  async getWorkspaceMembership(
+    workspaceId: string,
+    userId: string,
+  ): Promise<WorkspaceMemberEntity | null> {
+    return this.memberRepo.findOne({
+      where: { workspaceId, userId },
+      relations: ['workspace'],
+    });
+  }
+
+  isWorkspaceOwner(
+    member: WorkspaceMemberEntity | null,
+    workspace?: { ownerId?: string | null } | null,
+    userId?: string,
+  ): boolean {
+    if (!member) return false;
+    if (member.role === WorkspaceRole.OWNER) return true;
+    const ownerId = workspace?.ownerId ?? member.workspace?.ownerId;
+    return Boolean(ownerId && userId && ownerId === userId);
+  }
+
   async assertWorkspaceAutomationAccess(
     workspaceId: string,
     userId: string,
   ): Promise<WorkspaceMemberEntity> {
-    const member = await this.memberRepo.findOne({
-      where: { workspaceId, userId },
-      relations: ['workspace'],
-    });
+    const member = await this.getWorkspaceMembership(workspaceId, userId);
     if (!member) {
       throw new ForbiddenException('You do not have access to this workspace.');
     }
-    if (member.role === WorkspaceRole.VIEWER) {
+    if (
+      !this.isWorkspaceOwner(member, member.workspace, userId) &&
+      member.role === WorkspaceRole.VIEWER
+    ) {
       throw new ForbiddenException(
         'VIEWER role is read-only and cannot create or modify automations.',
       );

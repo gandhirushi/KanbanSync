@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { AutomationExecutionEntity } from '../automations/entities/automation-execution.entity';
 import { AutomationEntity } from '../automations/entities/automation.entity';
 import {
@@ -21,6 +22,7 @@ import {
 import { computeAutomationNextRunAt } from '../automations/utils/automation-schedule.util';
 import { BoardsService } from '../boards/boards.service';
 import { BoardEntity } from '../boards/entities/board.entity';
+import { ActivityAction } from '../shared/enums/activity-action.enum';
 import { WorkspaceRole } from '../shared/enums/workspace-role.enum';
 import { WorkspaceMemberEntity } from '../workspaces/entities/workspace-member.entity';
 import { WorkspaceEntity } from '../workspaces/entities/workspace.entity';
@@ -73,6 +75,8 @@ export class ProjectSummaryService {
     private readonly workspaceRepo?: Repository<WorkspaceEntity>,
     @Optional()
     private readonly codebaseService?: CodebaseAnalysisService,
+    @Optional()
+    private readonly activityLogsService?: ActivityLogsService,
   ) {}
 
   getCapabilities(): ProjectSummaryCapabilities {
@@ -117,7 +121,7 @@ export class ProjectSummaryService {
         actionType: AutomationActionType.PROJECT_SUMMARY,
         workspaceId: In(targetWorkspaceIds),
       },
-      relations: ['workspace', 'board'],
+      relations: ['workspace', 'board', 'user', 'updater'],
       order: { createdAt: 'DESC' },
       take: 100,
     });
@@ -292,6 +296,8 @@ export class ProjectSummaryService {
 
     const entity = this.automationRepo.create({
       userId,
+      createdBy: userId,
+      updatedBy: userId,
       workspaceId: dto.workspaceId,
       boardId: dto.boardId ?? null,
       conversationId: null,
@@ -328,6 +334,22 @@ export class ProjectSummaryService {
 
     const saved = await this.automationRepo.save(entity);
     const loaded = await this.findAuthorizedSummary(saved.id, userId);
+
+    await this.recordActivity({
+      workspaceId: loaded.entity.workspaceId,
+      boardId: loaded.entity.boardId ?? undefined,
+      userId,
+      action: ActivityAction.AUTOMATION_CREATED,
+      metadata: {
+        automationId: loaded.entity.id,
+        automationName: loaded.entity.name,
+        actionType: loaded.entity.actionType,
+        creatorId: loaded.entity.userId,
+        actorId: userId,
+        isWorkspaceOwnerAction: false,
+      },
+    });
+
     return this.toCardDto(loaded.entity, userId, member.role, false);
   }
 
@@ -432,11 +454,20 @@ export class ProjectSummaryService {
           })
         : null;
 
-    // Clear preloaded relation objects so TypeORM persists updated boardId (including null)
+    // Clear preloaded relation objects so TypeORM persists updated FKs cleanly
     (entity as any).board = undefined;
     (entity as any).workspace = undefined;
+    (entity as any).user = undefined;
+    (entity as any).creator = undefined;
+    (entity as any).updater = undefined;
+
+    const originalCreatorId = entity.userId;
+    const originalCreatedBy = entity.createdBy ?? entity.userId;
 
     Object.assign(entity, {
+      userId: originalCreatorId,
+      createdBy: originalCreatedBy,
+      updatedBy: userId,
       name: dto.title ? dto.title.trim() : entity.name,
       description:
         dto.description !== undefined
@@ -470,6 +501,23 @@ export class ProjectSummaryService {
 
     await this.automationRepo.save(entity);
     const detail = await this.getSummaryDetail(userId, entity.id);
+
+    await this.recordActivity({
+      workspaceId: entity.workspaceId,
+      boardId: entity.boardId ?? undefined,
+      userId,
+      action: ActivityAction.AUTOMATION_UPDATED,
+      metadata: {
+        automationId: entity.id,
+        automationName: entity.name,
+        actionType: entity.actionType,
+        creatorId: originalCreatorId,
+        actorId: userId,
+        isWorkspaceOwnerAction:
+          role === WorkspaceRole.OWNER && originalCreatorId !== userId,
+      },
+    });
+
     return detail.summary;
   }
 
@@ -481,7 +529,14 @@ export class ProjectSummaryService {
     const { entity, role } = await this.findAuthorizedSummary(summaryId, userId);
     this.assertCanModify(entity, userId, role);
 
+    (entity as any).board = undefined;
+    (entity as any).workspace = undefined;
+    (entity as any).user = undefined;
+    (entity as any).creator = undefined;
+    (entity as any).updater = undefined;
+
     entity.isEnabled = isEnabled;
+    entity.updatedBy = userId;
     entity.nextRunAt =
       isEnabled && entity.frequency !== AutomationFrequency.MANUAL
         ? computeAutomationNextRunAt({
@@ -499,6 +554,26 @@ export class ProjectSummaryService {
 
     await this.automationRepo.save(entity);
     const detail = await this.getSummaryDetail(userId, entity.id);
+
+    await this.recordActivity({
+      workspaceId: entity.workspaceId,
+      boardId: entity.boardId ?? undefined,
+      userId,
+      action: isEnabled
+        ? ActivityAction.AUTOMATION_RESUMED
+        : ActivityAction.AUTOMATION_PAUSED,
+      metadata: {
+        automationId: entity.id,
+        automationName: entity.name,
+        actionType: entity.actionType,
+        creatorId: entity.userId,
+        actorId: userId,
+        isWorkspaceOwnerAction:
+          role === WorkspaceRole.OWNER && entity.userId !== userId,
+        isEnabled,
+      },
+    });
+
     return detail.summary;
   }
 
@@ -508,6 +583,23 @@ export class ProjectSummaryService {
   ): Promise<{ deleted: true; id: string }> {
     const { entity, role } = await this.findAuthorizedSummary(summaryId, userId);
     this.assertCanModify(entity, userId, role);
+
+    await this.recordActivity({
+      workspaceId: entity.workspaceId,
+      boardId: entity.boardId ?? undefined,
+      userId,
+      action: ActivityAction.AUTOMATION_DELETED,
+      metadata: {
+        automationId: entity.id,
+        automationName: entity.name,
+        actionType: entity.actionType,
+        creatorId: entity.userId,
+        actorId: userId,
+        isWorkspaceOwnerAction:
+          role === WorkspaceRole.OWNER && entity.userId !== userId,
+      },
+    });
+
     await this.automationRepo.remove(entity);
     return { deleted: true, id: summaryId };
   }
@@ -638,7 +730,7 @@ export class ProjectSummaryService {
         id: summaryId,
         actionType: AutomationActionType.PROJECT_SUMMARY,
       },
-      relations: ['workspace', 'board'],
+      relations: ['workspace', 'board', 'user', 'updater'],
     });
     if (!entity) {
       throw new NotFoundException(`Project summary "${summaryId}" not found.`);
@@ -657,7 +749,12 @@ export class ProjectSummaryService {
       await this.boardsService.assertBoardAccess(entity.boardId, userId);
     }
 
-    return { entity, role: membership.role };
+    const effectiveRole =
+      entity.workspace?.ownerId === userId
+        ? WorkspaceRole.OWNER
+        : membership.role;
+
+    return { entity, role: effectiveRole };
   }
 
   private async assertWritableWorkspaceAccess(
@@ -792,8 +889,9 @@ export class ProjectSummaryService {
     hasLatestResult: boolean,
   ): ProjectSummaryCardDto {
     const config = entity.actionConfig as unknown as ProjectSummaryActionConfig;
-    const isOwnerOrAdmin =
-      role === WorkspaceRole.OWNER || role === WorkspaceRole.ADMIN;
+    const isWorkspaceOwner =
+      role === WorkspaceRole.OWNER || entity.workspace?.ownerId === userId;
+    const isOwnerOrAdmin = isWorkspaceOwner || role === WorkspaceRole.ADMIN;
     return {
       id: entity.id,
       userId: entity.userId,
@@ -818,11 +916,30 @@ export class ProjectSummaryService {
       lastError: entity.lastError,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
+      createdBy: entity.createdBy ?? entity.userId,
+      updatedBy: entity.updatedBy ?? null,
+      user: entity.user
+        ? {
+            id: entity.user.id,
+            name: entity.user.name,
+            email: entity.user.email,
+            avatarUrl: entity.user.avatarUrl ?? null,
+          }
+        : null,
+      updater: entity.updater
+        ? {
+            id: entity.updater.id,
+            name: entity.updater.name,
+            email: entity.updater.email,
+            avatarUrl: entity.updater.avatarUrl ?? null,
+          }
+        : null,
       workspace: entity.workspace
         ? {
             id: entity.workspace.id,
             name: entity.workspace.name,
             slug: entity.workspace.slug,
+            ownerId: entity.workspace.ownerId,
           }
         : undefined,
       board: entity.board
@@ -834,8 +951,29 @@ export class ProjectSummaryService {
       config,
       canEdit:
         role !== WorkspaceRole.VIEWER && (entity.userId === userId || isOwnerOrAdmin),
-      canRun: role !== WorkspaceRole.VIEWER,
+      canRun: role !== WorkspaceRole.VIEWER || isWorkspaceOwner,
       hasLatestResult,
     };
+  }
+
+  private async recordActivity(data: {
+    workspaceId: string;
+    boardId?: string;
+    userId: string;
+    action: ActivityAction;
+    metadata: Record<string, any>;
+  }): Promise<void> {
+    if (!this.activityLogsService) return;
+    try {
+      await this.activityLogsService.create({
+        workspaceId: data.workspaceId,
+        boardId: data.boardId,
+        userId: data.userId,
+        action: data.action,
+        metadata: data.metadata,
+      });
+    } catch {
+      // Activity log failures must not block primary summary operations
+    }
   }
 }

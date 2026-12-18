@@ -27,6 +27,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  Workflow,
 } from 'lucide-react';
 
 export default function WorkspaceDetailPage() {
@@ -199,6 +200,16 @@ export default function WorkspaceDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto shrink-0">
+          {isOwner && (
+            <Link
+              href={`/workspaces/${workspace.slug}/automations`}
+              className="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition-all hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <Workflow className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>Manage Automations</span>
+            </Link>
+          )}
+
           {canManage && (
             <>
               <button

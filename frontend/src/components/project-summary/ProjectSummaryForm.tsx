@@ -49,6 +49,7 @@ import {
 interface ProjectSummaryFormProps {
   mode: 'create' | 'edit';
   initialSummary?: ProjectSummaryCard;
+  returnTo?: string | null;
 }
 
 const STARTER_SCRIPTS: Record<ScriptLanguage, string> = {
@@ -164,7 +165,12 @@ function resolveInitialMode(
 export function ProjectSummaryForm({
   mode,
   initialSummary,
+  returnTo,
 }: ProjectSummaryFormProps) {
+  const safeReturnTo =
+    returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')
+      ? returnTo
+      : null;
   const router = useRouter();
   const browserTz = useMemo(() => getBrowserTz(), []);
 
@@ -482,7 +488,7 @@ export function ProjectSummaryForm({
           id: initialSummary.id,
           payload: updatePayload,
         });
-        router.push(`/project-summary/${initialSummary.id}`);
+        router.push(safeReturnTo || `/project-summary/${initialSummary.id}`);
       }
     } catch (err: any) {
       const raw = err?.response?.data?.message;
@@ -501,11 +507,11 @@ export function ProjectSummaryForm({
       {/* Page Header */}
       <div className="space-y-1">
         <Link
-          href="/project-summary"
+          href={safeReturnTo || '/project-summary'}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors mb-1"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Project Summary</span>
+          <span>{safeReturnTo ? 'Back to Manage Automations' : 'Back to Project Summary'}</span>
         </Link>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           {mode === 'create' ? 'Create Project Summary' : 'Edit Project Summary'}
@@ -1101,7 +1107,7 @@ export function ProjectSummaryForm({
       {/* 6. Create Summary Button */}
       <div className="flex items-center justify-end gap-3 pt-1">
         <Link
-          href="/project-summary"
+          href={safeReturnTo || '/project-summary'}
           className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
         >
           Cancel

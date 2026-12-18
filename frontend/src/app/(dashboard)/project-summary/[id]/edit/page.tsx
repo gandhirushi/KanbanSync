@@ -1,14 +1,16 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useProjectSummaryDetailQuery } from '../../../../../hooks/useProjectSummaries';
 import { ProjectSummaryForm } from '../../../../../components/project-summary/ProjectSummaryForm';
 
-export default function EditProjectSummaryPage() {
+function EditProjectSummaryContent() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const returnTo = searchParams.get('returnTo');
   const summaryId = params?.id || null;
   const { data, isLoading, isError, error } = useProjectSummaryDetailQuery(
     summaryId,
@@ -64,7 +66,23 @@ export default function EditProjectSummaryPage() {
         key={`${data.summary.id}-${data.summary.updatedAt}`}
         mode="edit"
         initialSummary={data.summary}
+        returnTo={returnTo}
       />
     </div>
+  );
+}
+
+export default function EditProjectSummaryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 flex items-center justify-center gap-2 text-xs text-slate-500">
+          <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+          Loading summary configuration...
+        </div>
+      }
+    >
+      <EditProjectSummaryContent />
+    </Suspense>
   );
 }

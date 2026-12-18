@@ -348,10 +348,25 @@ export interface ProjectSummaryCardDto {
   lastError: string | null;
   createdAt: string;
   updatedAt: string;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl?: string | null;
+  } | null;
+  updater?: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl?: string | null;
+  } | null;
   workspace?: {
     id: string;
     name: string;
     slug: string;
+    ownerId?: string;
   };
   board?: {
     id: string;

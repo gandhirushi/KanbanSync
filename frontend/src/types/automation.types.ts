@@ -1,10 +1,13 @@
 export type AutomationSourceMode = 'NATURAL_LANGUAGE' | 'SCRIPT_ASSISTED';
 
-export type AutomationActionType = 'SEND_PROJECT_REPORT' | 'SEND_TASK_DIGEST';
+export type AutomationActionType =
+  | 'SEND_PROJECT_REPORT'
+  | 'SEND_TASK_DIGEST'
+  | 'PROJECT_SUMMARY';
 
 export type AutomationTriggerType = 'SCHEDULED';
 
-export type AutomationFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
+export type AutomationFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM' | 'MANUAL';
 
 export type AutomationExecutionStatus =
   | 'PROCESSING'
@@ -64,9 +67,18 @@ export interface AutomationDraftPayload {
   actionConfig: AutomationActionConfig;
 }
 
-export interface AutomationRecord extends AutomationDraftPayload {
+export interface AutomationUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl?: string | null;
+}
+
+export interface AutomationRecord extends Omit<AutomationDraftPayload, 'actionConfig'> {
   id: string;
   userId: string;
+  createdBy?: string | null;
+  updatedBy?: string | null;
   conversationId: string | null;
   nextRunAt: string | null;
   lastRunAt: string | null;
@@ -74,10 +86,15 @@ export interface AutomationRecord extends AutomationDraftPayload {
   lastError: string | null;
   createdAt: string;
   updatedAt: string;
+  actionConfig: AutomationActionConfig & Record<string, any>;
+  user?: AutomationUserSummary | null;
+  creator?: AutomationUserSummary | null;
+  updater?: AutomationUserSummary | null;
   workspace?: {
     id: string;
     name: string;
     slug: string;
+    ownerId?: string;
   };
   board?: {
     id: string;
